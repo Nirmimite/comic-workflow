@@ -754,7 +754,7 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   (scale 5/5, zoom 1/4, move 2/2, turn 3/5, edits 9/16). Table: notes/figures/loop-trial3.md.
 - Visual labels for all 90 candidates (mine, from 330 px contact sheets): notes/figures/loop-trial3-human.jsonl.
   Judge vs labels: 32 judge passes, 28 good (precision 0.88); 43 good candidates, 28 passed (recall 0.65).
-  False passes: two-shot moves (frame stub ×2... one laptop doubled), a no-op turn (panda already faced right).
+  False passes (4): two two-shot moves (whiteboard-frame stub; doubled laptop) and two no-op turns (p1 panda already faced right).
   False rejects: zoom (books cropped by design), "add plant" (other_change), objects reported lost that were there.
   Biggest true failure: every whole-panel edit on the two-shot erased the whiteboard (16/16; guard caught all).
   Editor zoom on single panels = extreme close-ups (8/8 bad).
