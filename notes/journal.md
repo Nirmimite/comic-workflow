@@ -743,3 +743,34 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   Phantom "window" still caused 1 false rejection even with the two-image confirm.
 - Open: editor lightens tone (run tone_match after each accepted edit); turns drop gestures/expression; seam stubs;
   instruction set needs ~30 cases with real (not already-satisfied) targets.
+
+## 2026-12-14 — loop trial 3 (32 real-change instructions), Codex review, fixes, check-in
+- Fixes before trial 3: tone-match after every editor call (gamma on Lab L, paper protected, matched to the edit's
+  input; tone dist 0.87→0.68, 0.72→0.35 in smoke); pose-preserving crop turns (judge describes expression + hands,
+  restated in the prompt; raised finger survived); seam guard asked on a close-up of the touched region.
+- Tried and reverted: GrabCut silhouette paste + OpenCV Telea inpaint + close-up blend for two-shot moves. Worse
+  (duplicated laptop, smeared whiteboard frame) and every guard passed it.
+- Trial 3 (4 panels, 32 instructions, 90 candidates, 2 cand × 2 rounds, ~105 min): judge accepted 20/32
+  (scale 5/5, zoom 1/4, move 2/2, turn 3/5, edits 9/16). Table: notes/figures/loop-trial3.md.
+- Visual labels for all 90 candidates (mine, from 330 px contact sheets): notes/figures/loop-trial3-human.jsonl.
+  Judge vs labels: 32 judge passes, 28 good (precision 0.88); 43 good candidates, 28 passed (recall 0.65).
+  False passes: two-shot moves (frame stub ×2... one laptop doubled), a no-op turn (panda already faced right).
+  False rejects: zoom (books cropped by design), "add plant" (other_change), objects reported lost that were there.
+  Biggest true failure: every whole-panel edit on the two-shot erased the whiteboard (16/16; guard caught all).
+  Editor zoom on single panels = extreme close-ups (8/8 bad).
+- Outside-region pixel metrics (scripts/region_diff.py): edge-change mean outside the character separates the
+  whiteboard-erasing edits (0.82–1.50) from good expression edits (0.29–0.41); useless for layout ops (outpaint
+  changes the whole frame) and turns (already local).
+- Codex (codex-cli 0.177.3, read-only) reviewed notes/plan-loop-fixes.md → notes/codex-review-loop-fixes.md. Agreed
+  order: label → calibrate → restore pixels → narrow blend → objects → per-type metrics with held-out set. Its bug
+  findings fixed (pose cache digest, instruction-object matching, chained baselines). Disagreed on uploading
+  weights; kept (Anuj asked to check in models).
+- Fixes after labels (smoke 4/5): --restore pastes the source back outside the head box (expressions), the removed
+  object's box (judge object_box) or the composite region; single-panel zoom = deterministic crop; inventory and
+  lost-object answers confirmed on a crop of the object's box ("window" dropped); gesture guard on the crop;
+  turn check also needs a two-image "turned more toward <side>"; "add …" exempt from other_change. A start-image
+  "already facing" pre-check was tried and dropped: the judge said the p4 panda already faced left (it didn't).
+  Smoke: two-shot smile keeps the whiteboard; p4 laptop removal keeps the monitor; p4 turn keeps the thumbs-up.
+- Check-in: local git repo (code + notes; images/datasets/weights excluded). LoRAs A0–A5 + configs uploaded to
+  private HF repo <personal>/dpvd-lora.
+- Trial 4 queued: the same 32 + 12 held-out instructions (notes/figures/loop-trial4-heldout.txt), --restore.
