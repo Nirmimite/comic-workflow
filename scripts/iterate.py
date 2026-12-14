@@ -65,6 +65,7 @@ class Tools:
         self.tone_log = {}
         self.pose_cache = {}
         self.seam_region = {}
+        self.obj_box = {}
 
     def generator(self, kind="edit4b"):
         """One image model in memory at a time: 'edit4b' (FLUX.2 klein 4B + A5, edit) or 'flux3' (FLUX 3 Klein)."""
@@ -251,10 +252,21 @@ class Tools:
             objs = []
         skip = ("panda", "dragon", "glasses", "spectacles", "hoodie", "thumbs", "hand", "paw", "claw", "horn", "scale")
         objs = [o for o in dict.fromkeys(objs) if not any(k in o for k in skip)][:8]
-        # the list itself can hallucinate (8B listed a "window" in a panel with none): keep only confirmed objects
-        return [o for o in objs if self.judge.yesno(img, f"Is there a {o} in this picture?")["answer"]]
+        # the list itself can hallucinate (8B listed a "window" in a panel with none): keep only objects confirmed on
+        # a crop of their own box (Codex review: evidence from a crop that contains the object). Boxes kept for
+        # the lost-object check and for restore.
+        keep = []
+        for o in objs:
+            b = self.judge.object_box(img, o)
+            if b and self.judge.yesno(crop_to(img, b, 0.03), f"Is there a {o} in this picture?")["answer"]:
+                keep.append(o)
+                self.obj_box[(str(img), o)] = b
+            else:
+                print(f"[loop] inventory: dropped unconfirmed '{o}' box={b}", flush=True)
+        return keep
 
-    def guards(self, start: Path, cand: Path, instr: str, objs, composite: bool, turn: bool = False):
+    def guards(self, start: Path, cand: Path, instr: str, objs, composite: bool, turn: bool = False,
+               pose: str | None = None, box=None):
         """Things the judge must confirm did NOT happen: unrequested changes, lost objects, paste seams."""
         t = time.time()
         out = {}
@@ -265,6 +277,9 @@ class Tools:
         low = instr.lower()
         out["lost_objects"] = [o for o in objs if not mentioned(o, low)
                                and not self.judge.yesno(cand, f"Is there a {o} in this picture?")["answer"]
+                               and not (self.obj_box.get((str(start), o)) and self.judge.yesno(
+                                   crop_to(cand, self.obj_box[(str(start), o)], 0.03),
+                                   f"Is there a {o} in this picture?")["answer"])
                                and self.judge.compare(start, cand, f"Image 1 is the original, image 2 the edited "
                                                       f"version. Is there a {o} in image 1 that is missing from "
                                                       "image 2?")["answer"]]  # confirm: single-image answers flip
@@ -280,6 +295,9 @@ class Tools:
                                                 "seam, a pasted patch with straight cut edges, a smudged blank patch, "
                                                 "a duplicated object edge, or a line that stops abruptly in this "
                                                 "drawing?")["answer"]
+        if turn and pose and box:  # specific: is the described gesture still there (2c/3: thumbs-up lost, missed)
+            r = self.judge.yesno(crop_to(cand, box, 0.04), f"Look at the character's hands. Is it doing this: {pose}?")
+            out["gesture_kept"] = r["answer"]
         if turn:  # the turn must keep expression and gesture
             out["pose_lost"] = self.judge.compare(start, cand, "Image 1 is the original, image 2 the edited version "
                                                   "where one character was turned. Apart from the turn, did that "
@@ -324,6 +342,28 @@ def silhouette(im, box, dil=0.03):
     fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
     fg = cv2.dilate(fg, np.ones((2 * d + 1, 2 * d + 1), np.uint8))
     return cv2.resize(fg, (W, H), interpolation=cv2.INTER_NEAREST)
+
+
+def crop_to(img, box, margin=0.03):
+    """Save a crop of `img` around a 0-1 box (+margin) next to it; returns the crop path (for judge questions)."""
+    im = Image.open(img)
+    W, H = im.size
+    b = (max(0, box[0] - margin), max(0, box[1] - margin), min(1, box[2] + margin), min(1, box[3] + margin))
+    q = Path(img).with_name(Path(img).stem + f"__q{abs(hash((str(img), tuple(b)))) % 10**6}.png")
+    im.crop((int(b[0] * W), int(b[1] * H), int(b[2] * W), int(b[3] * H))).save(q)
+    return q
+
+
+def crop_zoom(src: Path, box, factor: float, out: Path):
+    """'Make X bigger' on a single-character panel: deterministic crop around the character, scaled back to the panel
+    size (trial 3: the editor's 'zoom in' gave extreme close-ups, 0/4 acceptable). Pixels only: identity unchanged."""
+    im = Image.open(src).convert("RGB")
+    W, H = im.size
+    cw, ch = W / factor, H / factor
+    cx, cy = (box[0] + box[2]) / 2 * W, (box[1] + box[3]) / 2 * H
+    x0 = min(max(0, cx - cw / 2), W - cw)
+    y0 = min(max(0, cy - ch / 2), H - ch)
+    im.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.LANCZOS).save(out)
 
 
 def mentioned(obj: str, instr_low: str) -> bool:
@@ -383,6 +423,10 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
             dt = T.outpaint(src, step["factor"] ** (1 + 0.15 * (rnd - 1)), anchor, sd, p)
         elif step["kind"] == "move":
             dt = T.outpaint(src, 0.85, "b" + step["side"][0], sd, p)
+        elif step["kind"] == "zoom" and who in src_boxes:
+            t0 = time.time()
+            crop_zoom(src, src_boxes[who]["box"], step["factor"] ** (1 + 0.5 * (rnd - 1)), p)
+            dt = round(time.time() - t0, 2)
         elif step["kind"] == "zoom":
             dt = T.edit(src, f"Zoom in: show {NAME[who]} larger and closer to the viewer, filling more of the panel. "
                              "Keep the character's identity, pose, expression and the drawing style unchanged. No text.",
@@ -397,9 +441,16 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
             reg = None
             if str(p) in T.seam_region:  # composite: old box + new box + margin
                 reg = [T.seam_region[str(p)]]
+            elif step["kind"] == "edit" and re.search(r"\b(remove|delete|take away)\b", instr.lower()):
+                ob = [b for (img, o), b in T.obj_box.items() if img == str(src) and mentioned(o, instr.lower())]
+                if ob:  # only the removed object's area may change (trial 3: laptop removal took the monitor)
+                    b = ob[0]
+                    reg = [(max(0, b[0] - .04), max(0, b[1] - .04), min(1, b[2] + .04), min(1, b[3] + .04))]
             elif step["kind"] == "edit" and who in src_boxes and any(w in instr.lower() for w in EXPR):
-                b = src_boxes[who]["box"]
-                reg = [(max(0, b[0] - .04), max(0, b[1] - .04), min(1, b[2] + .04), min(1, b[3] + .04))]
+                # head box (smoke 4: the whole-body box let the editor erase the whiteboard behind the panda)
+                b = src_boxes[who].get("head") or src_boxes[who]["box"]
+                mg = .03 if src_boxes[who].get("head") else .04
+                reg = [(max(0, b[0] - mg), max(0, b[1] - mg), min(1, b[2] + mg), min(1, b[3] + mg))]
             if reg:
                 restore(src, p, reg)
                 T.tone_log.setdefault(str(p), {})["restored"] = [[round(v, 3) for v in r] for r in reg]
@@ -407,7 +458,7 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
     return res
 
 
-def check(T: Tools, step: dict, src_boxes: dict, cand: Path, instr: str):
+def check(T: Tools, step: dict, src_boxes: dict, cand: Path, instr: str, start: Path | None = None):
     who = step.get("who")
     b, s1 = T.boxes(cand)
     info = {"locate_s": s1, "boxes": {k: v["box"] for k, v in b.items()}}
@@ -440,6 +491,11 @@ def check(T: Tools, step: dict, src_boxes: dict, cand: Path, instr: str):
     else:
         q = f"Does this image satisfy this request: \"{instr}\"?"
     r = T.judge.yesno(cand, q)
+    if step["kind"] == "face" and start is not None:  # trial 3: a no-op "turn" passed when the start already said yes
+        c = T.judge.compare(start, cand, f"Compared with image 1, is {NAME[who]} in image 2 clearly turned more toward "
+                                         f"the {step['side']} side of the image?")
+        return r["answer"] and c["answer"], {**info, "question": q, "judge_raw": r["raw"], "turned_more": c["answer"],
+                                             "yesno_s": r["s"]}
     return r["answer"], {**info, "question": q, "judge_raw": r["raw"], "yesno_s": r["s"]}
 
 
@@ -491,13 +547,17 @@ def main():
         step = {**parse(instr, a.chars), "i": si}
         print(f"[loop] step {si}: '{instr}' -> {step}", flush=True)
         done = False
+        if step["kind"] == "face":
+            q = f"Is {NAME[step['who']]} facing toward the {step['side']} side of the image (the viewer's {step['side']})?"
+            pre = T.judge.yesno(cur, q)["answer"]  # logged only: judge left/right on the start is unreliable (smoke 4)
+            log.write(json.dumps({"event": "face_precheck", "step": si, "start_already": pre}) + "\n")
         for rnd in range(1, a.rounds + 1):
             src_boxes, _ = T.boxes(cur)
             seeds = [100 * rnd + k for k in range(1, a.candidates + 1)]
             scored = []
             for p, gen_s in candidates(T, step, cur, seeds, rnd, out, a.chars, instr, a.restore):
                 n += 1
-                ok, info = check(T, step, src_boxes, p, instr)
+                ok, info = check(T, step, src_boxes, p, instr, cur)
                 fl, fl_s = T.flags(p, a.chars)
                 b, _ = T.boxes(p)
                 ids = {c: T.identity(p, c, b.get(c, {}).get("box")) for c in a.chars}
@@ -505,11 +565,16 @@ def main():
                 id_drop = max(base_id[c] - ids[c] for c in a.chars)
                 g = T.guards(cur, p, instr, base_objs if a.independent or si == 1 else T.inventory(cur),
                              composite=len(a.chars) > 1 and step["kind"] in ("scale", "zoom", "move"),
-                             turn=step["kind"] == "face")
+                             turn=step["kind"] == "face", pose=(T.tone_log.get(str(p)) or {}).get("pose"),
+                             box=src_boxes.get(step.get("who"), {}).get("box"))
                 if step["kind"] in ("scale", "zoom", "move"):
                     g["other_change"] = False  # layout changes by design here; judged by objects/seam/identity
+                if step["kind"] == "edit" and re.match(r"\s*(add|put|place)\b", instr.lower()):
+                    g["other_change"] = False  # the 8B counts the requested addition as "another change" (trial 3)
+                if step["kind"] == "zoom":
+                    g["lost_objects"] = []  # a zoom crops things out by design (trial 3: books/desk false rejects)
                 guard_fail = (g["other_change"] or bool(g["lost_objects"]) or g.get("seam", False)
-                              or g.get("pose_lost", False))
+                              or g.get("pose_lost", False) or g.get("gesture_kept") is False)
                 id_limit = 0.08 if step["kind"] == "face" else 0.05  # a turned head embeds a bit differently
                 passed = ok and not new_flags and id_drop <= id_limit and not guard_fail
                 rec = {"event": "candidate", "step": si, "instruction": instr, "action": step, "round": rnd,

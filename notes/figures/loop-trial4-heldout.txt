@@ -1,0 +1,12 @@
+make the dragon look angry|duo-p3
+make the panda look surprised|duo-p3
+add a coffee mug on the desk|duo-p3
+make the dragon a little bigger|dragon-p2
+remove the books|dragon-p2
+make the dragon look sleepy|dragon-p2
+make the panda a little bigger|panda-p4
+make the panda look surprised|panda-p4
+remove the monitor|panda-p4
+make the panda look angry|panda-p1
+remove the keyboard|panda-p1
+make the panda a little bigger|panda-p1

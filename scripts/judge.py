@@ -102,6 +102,21 @@ class Judge:
             out.append({"label": lab, "box": norm(it.get("bbox_2d")), "head": norm(it.get("head_2d"))})
         return {"chars": out, **st}
 
+    def object_box(self, image, name: str):
+        """0-1 box [x0,y0,x1,y1] of one named object (Qwen3-VL 0-1000 grid), or None."""
+        txt, st = self.ask(image, f"Give the bounding box of the {name} in this picture as JSON "
+                                  '{"bbox_2d": [x1, y1, x2, y2]}. If there is none, answer {"bbox_2d": null}.',
+                           max_tokens=60, prefill="{")
+        try:
+            b = parse_json(txt).get("bbox_2d")
+        except Exception:  # noqa: BLE001
+            return None
+        if not b or len(b) != 4:
+            return None
+        sc = 1000 if max(b) <= 1000 else max(b)
+        b = [max(0.0, min(1.0, v / sc)) for v in b]
+        return b if b[2] > b[0] and b[3] > b[1] else None
+
     def compare(self, before, after, question: str):
         """Two-image yes/no (image 1 = before, image 2 = after)."""
         from mlx_vlm import generate
