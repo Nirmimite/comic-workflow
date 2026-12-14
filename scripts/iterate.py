@@ -65,6 +65,7 @@ class Tools:
         self.tone_log = {}
         self.pose_cache = {}
         self.seam_region = {}
+        self.outline_paste = False
         self.obj_box = {}
 
     def generator(self, kind="edit4b"):
@@ -126,6 +127,11 @@ class Tools:
         mask = Image.new("L", (nw, nh), 0)
         ImageDraw.Draw(mask).rectangle((f, f, nw - 1 - f, nh - 1), fill=255)  # bottom edge stays hard (floor line)
         mask = mask.filter(ImageFilter.GaussianBlur(f / 2))
+        if self.outline_paste:  # trial 4: the cut rectangle carried the whiteboard's corner along (frame stub)
+            sil = Image.fromarray(silhouette(im, b, dil=0.04)).crop((x0, y0, x1, y1)).resize((nw, nh), Image.BILINEAR)
+            sil = sil.filter(ImageFilter.GaussianBlur(f / 2))
+            from PIL import ImageChops
+            mask = ImageChops.multiply(mask, sil)
         canvas.paste(cut, (px, py), mask)
         pp = out.with_name(out.stem + "__comp.png")
         canvas.save(pp)
@@ -295,6 +301,14 @@ class Tools:
                                                 "seam, a pasted patch with straight cut edges, a smudged blank patch, "
                                                 "a duplicated object edge, or a line that stops abruptly in this "
                                                 "drawing?")["answer"]
+        if composite and self.seam_region.get(str(cand)):  # trial 4: whiteboard-frame stubs passed the 1-image ask
+            reg = self.seam_region[str(cand)]
+            a, b = crop_to(start, reg, 0), crop_to(cand, reg, 0)
+            out["bg_broken"] = self.judge.compare(a, b, "Image 1 is part of the original panel; image 2 is the same part "
+                                                  "after one character was moved or resized. Ignoring the character "
+                                                  "itself, is any background line in image 2 (whiteboard or frame "
+                                                  "edge, skyline, desk edge, laptop) broken, duplicated, or ending "
+                                                  "abruptly where it did not in image 1?")["answer"]
         if turn and pose and box:  # specific: is the described gesture still there (2c/3: thumbs-up lost, missed)
             r = self.judge.yesno(crop_to(cand, box, 0.04), f"Look at the character's hands. Is it doing this: {pose}?")
             out["gesture_kept"] = r["answer"]
@@ -441,6 +455,12 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
             reg = None
             if str(p) in T.seam_region:  # composite: old box + new box + margin
                 reg = [T.seam_region[str(p)]]
+            elif step["kind"] == "edit" and re.match(r"\s*(add|put|place)\b", instr.lower()) and \
+                    (m := re.search(r"\b(?:on|onto|at|in|near|beside|next to)\s+(?:the\s+)?([a-z ]+?)\s*$", instr.lower())):
+                b = T.judge.object_box(src, m.group(1))  # trial 4: "add a mug on the desk" erased the whiteboard
+                if b:  # the new object sits on/around the place: allow some height above it
+                    h = b[3] - b[1]
+                    reg = [(max(0, b[0] - .04), max(0, b[1] - max(.25, h) - .04), min(1, b[2] + .04), min(1, b[3] + .04))]
             elif step["kind"] == "edit" and re.search(r"\b(remove|delete|take away)\b", instr.lower()):
                 ob = [b for (img, o), b in T.obj_box.items() if img == str(src) and mentioned(o, instr.lower())]
                 if ob:  # only the removed object's area may change (trial 3: laptop removal took the monitor)
@@ -491,6 +511,11 @@ def check(T: Tools, step: dict, src_boxes: dict, cand: Path, instr: str, start: 
     else:
         q = f"Does this image satisfy this request: \"{instr}\"?"
     r = T.judge.yesno(cand, q)
+    if step["kind"] == "edit" and start is not None:  # trial 4: "look sleepy" passed on an already-sleepy dragon
+        c = T.judge.compare(start, cand, f"Image 2 is an edited version of image 1. The request was: \"{instr}\". "
+                                         "Is that change clearly visible when you compare image 2 with image 1?")
+        return r["answer"] and c["answer"], {**info, "question": q, "judge_raw": r["raw"], "visible_change": c["answer"],
+                                             "yesno_s": r["s"]}
     if step["kind"] == "face" and start is not None:  # trial 3: a no-op "turn" passed when the start already said yes
         c = T.judge.compare(start, cand, f"Compared with image 1, is {NAME[who]} in image 2 clearly turned more toward "
                                          f"the {step['side']} side of the image?")
@@ -522,6 +547,8 @@ def main():
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--judge", default="mlx-community/Qwen3-VL-8B-Instruct-4bit")  # 8B: catches over-edits/seams
     ap.add_argument("--out", required=True)
+    ap.add_argument("--outline-paste", action="store_true",
+                    help="two-shot move/resize: paste only the GrabCut outline of the character, not its box")
     ap.add_argument("--restore", action="store_true",
                     help="paste the start image back outside the instruction's region (composites, expression edits)")
     ap.add_argument("--independent", action="store_true",
@@ -531,6 +558,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "loop.jsonl", "a")
     T = Tools(a.judge)
+    T.outline_paste = a.outline_paste
     print(f"[gen] load_s: {T.judge.load_s} judge={a.judge}", flush=True)
     cur = Path(a.start)
     start_boxes, _ = T.boxes(cur)
@@ -573,7 +601,7 @@ def main():
                     g["other_change"] = False  # the 8B counts the requested addition as "another change" (trial 3)
                 if step["kind"] == "zoom":
                     g["lost_objects"] = []  # a zoom crops things out by design (trial 3: books/desk false rejects)
-                guard_fail = (g["other_change"] or bool(g["lost_objects"]) or g.get("seam", False)
+                guard_fail = (g["other_change"] or bool(g["lost_objects"]) or g.get("seam", False) or g.get("bg_broken", False)
                               or g.get("pose_lost", False) or g.get("gesture_kept") is False)
                 id_limit = 0.08 if step["kind"] == "face" else 0.05  # a turned head embeds a bit differently
                 passed = ok and not new_flags and id_drop <= id_limit and not guard_fail
@@ -597,7 +625,13 @@ def main():
                     nb, _ = T.boxes(cur)
                     base_flags, _ = T.flags(cur, a.chars)
                     base_id = {c: T.identity(cur, c, nb.get(c, {}).get("box")) for c in a.chars}
-                log.write(json.dumps({"event": "accept", "step": si, "round": rnd, "image": str(cur)}) + "\n")
+                # two-shot moves: the editor redraws what was behind the character (frame stubs, doubled laptop) and
+                # no judge question or pixel metric caught it in trials 3-4 / smokes 6-7 -> always flag for a human
+                review = len(a.chars) > 1 and step["kind"] == "move"
+                log.write(json.dumps({"event": "accept", "step": si, "round": rnd, "image": str(cur),
+                                      "needs_review": review}) + "\n")
+                if review:
+                    print(f"[loop] step {si}: two-shot move accepted by the judge but flagged for human review", flush=True)
                 print(f"[loop] step {si} accepted {cur.name} in round {rnd}", flush=True)
                 done = True
                 break
