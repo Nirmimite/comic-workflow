@@ -210,7 +210,7 @@ class Tools:
 
     def pose(self, crop: Path, who: str) -> str:
         """Short judge description of the character's expression and hands, to restate in a turn prompt."""
-        key = (Image.open(crop).tobytes()[:4096], who)
+        key = (__import__("hashlib").sha1(Image.open(crop).tobytes()).hexdigest(), who)  # full digest (codex review)
         if key not in self.pose_cache:
             txt, _ = self.judge.ask(crop, f"In under 15 words, describe {NAME[who]}'s facial expression and exactly what "
                                           "its hands are doing (e.g. 'smiling, right hand thumbs-up, left hand on "
@@ -263,7 +263,7 @@ class Tools:
                                             "was any other object added, removed or clearly changed in image 2?")
         out["other_change"] = r["answer"]
         low = instr.lower()
-        out["lost_objects"] = [o for o in objs if o.split()[-1] not in low
+        out["lost_objects"] = [o for o in objs if not mentioned(o, low)
                                and not self.judge.yesno(cand, f"Is there a {o} in this picture?")["answer"]
                                and self.judge.compare(start, cand, f"Image 1 is the original, image 2 the edited "
                                                       f"version. Is there a {o} in image 1 that is missing from "
@@ -324,6 +324,12 @@ def silhouette(im, box, dil=0.03):
     fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
     fg = cv2.dilate(fg, np.ones((2 * d + 1, 2 * d + 1), np.uint8))
     return cv2.resize(fg, (W, H), interpolation=cv2.INTER_NEAREST)
+
+
+def mentioned(obj: str, instr_low: str) -> bool:
+    """Is this inventory object named in the instruction (any word, singular/plural)? Such objects may change."""
+    words = set(re.findall(r"[a-z]+", instr_low))
+    return any(w in words or w.rstrip("s") in words or w + "s" in words for w in re.findall(r"[a-z]+", obj))
 
 
 def tone_to(img, ref):
@@ -492,8 +498,12 @@ def main():
                                f"id-{r['id_drop']:.2f}" for r in scored], out / f"round-{rnd}-step-{si}.png")
             good = [r for r in scored if r["pass"]]
             if good:
-                best = max(good, key=lambda r: -r["id_drop"])
+                best = max(good, key=lambda r: -r["id_drop"])  # ranking: identity kept best (all passes met the check)
                 cur = Path(best["image"])
+                if not a.independent:  # chained: later steps are judged against the image they start from
+                    nb, _ = T.boxes(cur)
+                    base_flags, _ = T.flags(cur, a.chars)
+                    base_id = {c: T.identity(cur, c, nb.get(c, {}).get("box")) for c in a.chars}
                 log.write(json.dumps({"event": "accept", "step": si, "round": rnd, "image": str(cur)}) + "\n")
                 print(f"[loop] step {si} accepted {cur.name} in round {rnd}", flush=True)
                 done = True
