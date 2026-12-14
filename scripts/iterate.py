@@ -348,12 +348,28 @@ def area(b):
     return (b[2] - b[0]) * (b[3] - b[1])
 
 
-def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, chars, instr: str):
+EXPR = ("look", "smile", "eyes", "frown", "surprised", "worried", "angry", "sweat", "happy", "sad")
+
+
+def restore(src: Path, cand: Path, regions, feather=0.015):
+    """Paste the source back everywhere outside `regions` (0-1 boxes), feathered: the editor may only change the part
+    of the panel the instruction is about (plan-loop-fixes.md fix 2/3, agreed with Codex review)."""
+    from PIL import ImageFilter
+    a, b = Image.open(src).convert("RGB"), Image.open(cand).convert("RGB")
+    W, H = a.size
+    m = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(m)
+    for r in regions:
+        d.rectangle((int(r[0] * W), int(r[1] * H), int(r[2] * W), int(r[3] * H)), fill=255)
+    Image.composite(b, a, m.filter(ImageFilter.GaussianBlur(feather * max(W, H)))).save(cand)
+
+
+def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, chars, instr: str, do_restore=False):
     """Make one candidate per seed for this step; returns [(path, seconds)]."""
     who = step.get("who")
     res = []
     duo = len(chars) > 1
-    src_boxes = T.boxes(src)[0] if (duo or step["kind"] in ("scale", "face")) else {}
+    src_boxes = T.boxes(src)[0] if (duo or who or step["kind"] in ("scale", "face")) else {}
     for sd in seeds:
         p = out / f"r{rnd}-{step['i']}-s{sd}.png"
         if step["kind"] in ("scale", "zoom", "move") and duo and who in src_boxes:
@@ -377,6 +393,16 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
         else:
             dt = T.edit(src, f"{instr}. Keep the characters' identity, the background and the graphite pencil style "
                              "unchanged. No text, no speech bubbles.", sd, p)
+        if do_restore:
+            reg = None
+            if str(p) in T.seam_region:  # composite: old box + new box + margin
+                reg = [T.seam_region[str(p)]]
+            elif step["kind"] == "edit" and who in src_boxes and any(w in instr.lower() for w in EXPR):
+                b = src_boxes[who]["box"]
+                reg = [(max(0, b[0] - .04), max(0, b[1] - .04), min(1, b[2] + .04), min(1, b[3] + .04))]
+            if reg:
+                restore(src, p, reg)
+                T.tone_log.setdefault(str(p), {})["restored"] = [[round(v, 3) for v in r] for r in reg]
         res.append((p, dt))
     return res
 
@@ -440,6 +466,8 @@ def main():
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--judge", default="mlx-community/Qwen3-VL-8B-Instruct-4bit")  # 8B: catches over-edits/seams
     ap.add_argument("--out", required=True)
+    ap.add_argument("--restore", action="store_true",
+                    help="paste the start image back outside the instruction's region (composites, expression edits)")
     ap.add_argument("--independent", action="store_true",
                     help="every instruction starts from --start (pass-rate evaluation) instead of chaining")
     a = ap.parse_args()
@@ -467,7 +495,7 @@ def main():
             src_boxes, _ = T.boxes(cur)
             seeds = [100 * rnd + k for k in range(1, a.candidates + 1)]
             scored = []
-            for p, gen_s in candidates(T, step, cur, seeds, rnd, out, a.chars, instr):
+            for p, gen_s in candidates(T, step, cur, seeds, rnd, out, a.chars, instr, a.restore):
                 n += 1
                 ok, info = check(T, step, src_boxes, p, instr)
                 fl, fl_s = T.flags(p, a.chars)
