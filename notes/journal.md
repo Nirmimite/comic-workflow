@@ -774,3 +774,23 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
 - Check-in: local git repo (code + notes; images/datasets/weights excluded). LoRAs A0–A5 + configs uploaded to
   private HF repo <personal>/dpvd-lora.
 - Trial 4 queued: the same 32 + 12 held-out instructions (notes/figures/loop-trial4-heldout.txt), --restore.
+
+## 2026-12-15 — loop trial 4 (32 tuned + 12 held-out instructions), visual labels, follow-ups
+- Trial 4 (--restore, all trial-3 fixes; 96 candidates): judge accepted 40/44. Visual labels for all candidates:
+  notes/figures/loop-trial4-human.jsonl; table notes/figures/loop-trial4-vs-human.md.
+- Instruction level (accepted image good by eye): trial 3 18/32 → trial 4 28/32 on the same set; held-out 10/12.
+  Candidate level: judge precision 0.92 (67/73), recall 0.88 (67/76) (trial 3: 0.88 / 0.65).
+  By type, tuned set: scale 5/5, zoom 4/4 (crop), edits 15/16, turns 3/5, two-shot moves 1/2 good of 2 accepted
+  (move precision 0.25 at candidate level).
+- Remaining failures: two-shot moves leave whiteboard-frame stubs / redraw the laptop (judge passes them);
+  "add a mug" on the two-shot erased the whiteboard (no restore region); no-op edit passed ("look sleepy" on an
+  already eyes-closed dragon); turns often falsely rejected by the "turned more" compare; "stop sweating" 0/4 (editor).
+- Follow-ups (smokes 6/7): add-object restore from the place noun (judge object_box("desk"), region extended upward)
+  → mug added, whiteboard kept. Two-image "visible change" check for edits: did NOT stop the sleepy no-op (8B says
+  yes). Two-image "background broken" compare on the touched region: never fired, stubs still there. Outline-masked
+  paste (GrabCut ∩ box): worse (doubled laptop, invented window); removed.
+- Decision: two-shot moves are flagged needs_review on accept; in chained runs the loop stops and saves
+  held-for-review.png (Codex review 2: make the flag a real gate; remove the failed GrabCut option). Codex review:
+  notes/codex-review-trial4.md.
+- Open: two-shot moves (needs a better local method than cut/paste + whole-panel blend, or human review);
+  no-op detection; turn check too strict; expressions the editor can't do (sweat removal).

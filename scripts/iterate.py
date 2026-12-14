@@ -65,7 +65,6 @@ class Tools:
         self.tone_log = {}
         self.pose_cache = {}
         self.seam_region = {}
-        self.outline_paste = False
         self.obj_box = {}
 
     def generator(self, kind="edit4b"):
@@ -127,11 +126,6 @@ class Tools:
         mask = Image.new("L", (nw, nh), 0)
         ImageDraw.Draw(mask).rectangle((f, f, nw - 1 - f, nh - 1), fill=255)  # bottom edge stays hard (floor line)
         mask = mask.filter(ImageFilter.GaussianBlur(f / 2))
-        if self.outline_paste:  # trial 4: the cut rectangle carried the whiteboard's corner along (frame stub)
-            sil = Image.fromarray(silhouette(im, b, dil=0.04)).crop((x0, y0, x1, y1)).resize((nw, nh), Image.BILINEAR)
-            sil = sil.filter(ImageFilter.GaussianBlur(f / 2))
-            from PIL import ImageChops
-            mask = ImageChops.multiply(mask, sil)
         canvas.paste(cut, (px, py), mask)
         pp = out.with_name(out.stem + "__comp.png")
         canvas.save(pp)
@@ -335,29 +329,6 @@ class Tools:
         return id_scores(im, who)["id_margin"]
 
 
-def silhouette(im, box, dil=0.03):
-    """Character mask from OpenCV GrabCut initialised with the judge box (largest component, closed, dilated by
-    `dil` of the box size so horn tips and outline strokes come along). uint8 HxW, 255 = character."""
-    import cv2
-    import numpy as np
-    a = np.asarray(im.convert("RGB"))[..., ::-1].copy()
-    H, W = a.shape[:2]
-    k = 2
-    sm = cv2.resize(a, (W // k, H // k), interpolation=cv2.INTER_AREA)
-    x0, y0 = max(1, int(box[0] * W / k)), max(1, int(box[1] * H / k))
-    x1, y1 = min(W // k - 2, int(box[2] * W / k)), min(H // k - 2, int(box[3] * H / k))
-    ms = np.zeros(sm.shape[:2], np.uint8)
-    cv2.grabCut(sm, ms, (x0, y0, x1 - x0, y1 - y0), np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_RECT)
-    fg = np.where((ms == 1) | (ms == 3), 255, 0).astype(np.uint8)
-    n, lab, st, _ = cv2.connectedComponentsWithStats(fg)
-    if n > 1:
-        fg = np.where(lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA]), 255, 0).astype(np.uint8)
-    d = max(3, int(dil * max(x1 - x0, y1 - y0)))
-    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
-    fg = cv2.dilate(fg, np.ones((2 * d + 1, 2 * d + 1), np.uint8))
-    return cv2.resize(fg, (W, H), interpolation=cv2.INTER_NEAREST)
-
-
 def crop_to(img, box, margin=0.03):
     """Save a crop of `img` around a 0-1 box (+margin) next to it; returns the crop path (for judge questions)."""
     im = Image.open(img)
@@ -547,8 +518,6 @@ def main():
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--judge", default="mlx-community/Qwen3-VL-8B-Instruct-4bit")  # 8B: catches over-edits/seams
     ap.add_argument("--out", required=True)
-    ap.add_argument("--outline-paste", action="store_true",
-                    help="two-shot move/resize: paste only the GrabCut outline of the character, not its box")
     ap.add_argument("--restore", action="store_true",
                     help="paste the start image back outside the instruction's region (composites, expression edits)")
     ap.add_argument("--independent", action="store_true",
@@ -558,7 +527,6 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "loop.jsonl", "a")
     T = Tools(a.judge)
-    T.outline_paste = a.outline_paste
     print(f"[gen] load_s: {T.judge.load_s} judge={a.judge}", flush=True)
     cur = Path(a.start)
     start_boxes, _ = T.boxes(cur)
@@ -631,7 +599,16 @@ def main():
                 log.write(json.dumps({"event": "accept", "step": si, "round": rnd, "image": str(cur),
                                       "needs_review": review}) + "\n")
                 if review:
-                    print(f"[loop] step {si}: two-shot move accepted by the judge but flagged for human review", flush=True)
+                    print(f"[loop] step {si}: two-shot move accepted by the judge but HELD for human review "
+                          f"({best['image']})", flush=True)
+                    if not a.independent:  # gate (Codex review): later steps must not build on an unreviewed move
+                        held = out / "held-for-review.png"
+                        Image.open(cur).save(held)
+                        log.write(json.dumps({"event": "held_for_review", "step": si, "image": str(cur)}) + "\n")
+                        print(f"[loop] stopping the chain; review {held}, then rerun from it with the remaining "
+                              "instructions", flush=True)
+                        Image.open(cur).save(out / "final.png")
+                        return
                 print(f"[loop] step {si} accepted {cur.name} in round {rnd}", flush=True)
                 done = True
                 break
