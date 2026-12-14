@@ -1,0 +1,28 @@
+# Lettering for the 007 "LGTM" redo, copied word for word from the published page (comics/2026/05/007-lgtm/comic.png).
+# Geometry is normalised to each panel: balloon box x, y, w (height grows to fit the text), tail tip tx, ty.
+# font_scale (optional) shrinks one long balloon. Paragraphs are separated by "\n"; words wrapped in *...* are drawn bold+underlined, like the original's emphasis.
+page: {width: 3072, height: 2048, gutter: 24, footer: 80}
+font_px: 46
+panels:
+  - art: runs/007-finish/tone/007-p1-panda-panics__s1__op-s1__tone.png
+    balloons:
+      - {x: 0.03, y: 0.04, w: 0.55, tx: 0.64, ty: 0.40,
+         text: "HOW ARE WE SUPPOSED TO DEBUG THIS?\nONE HALLUCINATED VARIABLE IN 20,000 LINES OF AGENTIC SPAGHETTI AND THE WHOLE BACKEND CATCHES FIRE."}
+  - art: runs/007-finish/tone/007-p2-dragon-disposable__s2__op-s1__tone.png
+    balloons:
+      - {x: 0.04, y: 0.05, w: 0.42, tx: 0.57, ty: 0.38,
+         text: "WHY ARE YOU TRYING TO READ IT?\nIT'S NOT A LEGACY MONOLITH.\nIT'S *DISPOSABLE.*"}
+  - art: runs/007-finish/tone/007-p3-duo-new-paradigm__s1__op-s1__tone.png
+    balloons:
+      - {x: 0.03, y: 0.04, w: 0.30, tx: 0.30, ty: 0.58,
+         text: "DISPOSABLE?\nIT'S OUR *CORE BACKEND.*"}
+      - {x: 0.38, y: 0.02, w: 0.60, tx: 0.60, ty: 0.56, font_scale: 0.80,
+         text: "IF IT ACCUMULATES TOO MUCH DEBT OR BUGS OUT, WE DON'T REFACTOR.\nWE CHANGE THE *SYSTEM PROMPT* AND LET THE CODING AGENT BUILD IT *AGAIN* FROM SCRATCH."}
+  - art: runs/007-finish/tone/007-p4-panda-lgtm__s1__op-s2__tone.png
+    balloons:
+      - {x: 0.05, y: 0.05, w: 0.15, tx: 0.20, ty: 0.36, text: "LGTM."}
+    captions:
+      - {x: 0.50, y: 0.10, w: 0.44,
+         text: "THE CLEANEST ARCHITECTURE PATTERN IN THE AI ERA MAY SIMPLY BE:", big: "REGENERATE."}
+footer_left: "Dev Panda & Vibe Dragon  |  in the AI era"
+footer_right: "© 2026 Anuj Sadani"

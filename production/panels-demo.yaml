@@ -1,0 +1,21 @@
+# Smoke test for scripts/make_panel.py: 4 new panels (not eval scenarios), 2 seeds each.
+# p3 tests whether a pose-matched profile reference fixes the "profile comes out three-quarter" failure.
+seeds: [1, 2]
+size: [1024, 1024]
+panels:
+  - id: p1-panda-celebrates
+    chars: [panda]
+    text: "Medium shot, front view. Dev Panda seated at his desk, both fists raised in celebration, big grin, spectacles on."
+  - id: p2-dragon-reads-log
+    chars: [dragon]
+    text: "Medium shot, three-quarter view facing left. Vibe Dragon standing, reading a long blank printout held in both clawed hands, one eyebrow raised."
+  - id: p3-panda-profile-coffee
+    chars: [panda]
+    text: "Medium shot, pure right-facing profile. Dev Panda standing, sipping from a blank mug, eyes closed, relieved."
+    refs: [panda-002-r2-listening-profile, panda-002-r1-worried-3q]
+  - id: p4-duo-handshake
+    chars: [panda, dragon]
+    text: "Medium shot. Dev Panda on the LEFT and Vibe Dragon on the RIGHT, both standing, shaking hands over a desk; Panda relieved, Dragon calm and pleased."
+    bbox:
+      - {id: panda, bbox: [200, 40, 1000, 480], desc: "Dev Panda standing, relieved, spectacles on, dark hoodie"}
+      - {id: dragon, bbox: [80, 520, 1000, 960], desc: "Vibe Dragon standing, calm, wingless, no clothing"}

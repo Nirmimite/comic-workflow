@@ -1,0 +1,510 @@
+#!/usr/bin/env python
+"""Iterative panel refinement with two local models: the generator/editor (FLUX.2 klein 4B + A5 LoRA, edit mode) and
+the judge (scripts/judge.py, a small vision-language model). Nothing leaves the laptop.
+
+  iterate.py --start PANEL.png --instruct "make the panda a little smaller" [--instruct ...] \
+             --chars panda [--chars dragon] [--candidates 3] [--rounds 3] --out runs/<dir>
+  (run it through run.py for telemetry)
+
+Each human instruction becomes a step with an ACTION and a CHECK:
+  smaller / bigger <char>        single: shrink+outpaint / zoom edit          check: judge box area ratio
+                                 two-shot: cut-out, rescale, paste, blend     (relative to the other character)
+  move <char> (to the) left|right single: shrink+outpaint anchored that side   check: box centre shift
+                                 two-shot: cut-out, shift, paste, blend       (relative to the other character)
+  <char> face|look|turn left|right FLUX 3 re-draw with the judge's boxes as    check: judge yes/no question
+                                 layout + a direction-matched pose ref (mirrored if needed) + judge scene text
+  anything else                  action: instruction edit                     check: judge yes/no "does it satisfy"
+Every candidate is also guarded: no new anatomy/canon flags vs the start (judge checklist) and character identity
+(DINOv2 margin vs the reference crops, eval/score.py) must not drop by more than 0.05.
+Per round: K candidates (seeds) -> judge -> pass = check ok + guards ok -> best pass wins and becomes the new start;
+no pass -> next round with new seeds (and a firmer phrasing for edits). Steps run in order.
+Logs: <out>/loop.jsonl (every candidate, judge answers, timings), <out>/round-<r>-step-<s>.png contact sheets,
+<out>/final.png.
+"""
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "eval"))
+LORA = ROOT / "train/loras/A5-step0001320.safetensors"
+POSE_REFS = {("panda", "left"): "panda-002-r2-listening-profile", ("panda", "right"): "panda-002-r2-listening-profile",
+             ("dragon", "left"): "dragon-004-p2-sipping-profile", ("dragon", "right"): "dragon-004-p2-sipping-profile"}
+NAME = {"panda": "Dev Panda (the panda)", "dragon": "Vibe Dragon (the dragon)"}
+ANATOMY = ("characters", "extra character", "panda ears", "panda eye patches", "spectacles", "no hoodie",
+           "dragon tails", "dragon human-like hands", "dragon wings", "dragon clothing", "hybrid", "extra/missing limbs",
+           "limb on wrong", "missing hand")
+
+
+def parse(instr: str, chars: list[str]) -> dict:
+    t = instr.lower()
+    who = next((c for c in ("panda", "dragon") if c in t), chars[0] if len(chars) == 1 else None)
+    side = "left" if re.search(r"\bleft\b", t) else "right" if re.search(r"\bright\b", t) else None
+    if who and re.search(r"\b(smaller|shrink|less big)\b", t):
+        return {"kind": "scale", "who": who, "factor": 0.85 if "little" in t or "bit" in t else 0.75}
+    if who and re.search(r"\b(bigger|larger|enlarge|closer)\b", t):
+        return {"kind": "zoom", "who": who, "factor": 1.15 if "little" in t or "bit" in t else 1.3}
+    if who and side and re.search(r"\bmove\b", t):
+        return {"kind": "move", "who": who, "side": side}
+    if who and side and re.search(r"\b(face|facing|look|looking|turn)\b", t):
+        return {"kind": "face", "who": who, "side": side}
+    return {"kind": "edit", "who": who}
+
+
+class Tools:
+    def __init__(self, judge_model):
+        from judge import Judge
+        self.judge = Judge(judge_model)
+        self.gen = None
+        self.tone_log = {}
+        self.pose_cache = {}
+        self.seam_region = {}
+
+    def generator(self, kind="edit4b"):
+        """One image model in memory at a time: 'edit4b' (FLUX.2 klein 4B + A5, edit) or 'flux3' (FLUX 3 Klein)."""
+        if getattr(self, "gen_kind", None) != kind:
+            import gc
+            import mlx.core as mx
+            from gen_batch import load
+            self.gen = None
+            gc.collect()
+            (getattr(mx, "clear_cache", None) or mx.metal.clear_cache)()
+            self.gen = load("flux2-4b", 8, str(LORA)) if kind == "edit4b" else load("flux3", 8, None)
+            self.gen_kind = kind
+        return self.gen
+
+    def edit(self, src: Path, prompt: str, seed: int, out: Path, refs=(), tone_ref: Path | None = None):
+        """Editor call. The 4B editor lightens graphite (trial 2c), so the result is tone-matched back to `tone_ref`
+        (default: the edit's own input) with tone_match's paper-safe gamma curve; logged in self.tone_log."""
+        img = Image.open(src)
+        t = time.time()
+        r = self.generator("edit4b").generate_image(seed=seed, prompt=prompt, image_paths=[str(src), *refs],
+                                                    width=img.width, height=img.height, num_inference_steps=4)
+        fixed, info = tone_to(r.image.convert("RGB"), Image.open(tone_ref or src).convert("RGB"))
+        fixed.save(out)
+        self.tone_log[str(out)] = info
+        return round(time.time() - t, 2)
+
+    def composite(self, src: Path, who: str, boxes: dict, scale: float, dx: float, seed: int, out: Path):
+        """Per-character resize/move in a two-shot: cut the character's box, fill the hole with paper, paste it
+        rescaled (bottom-centre anchored) and shifted by dx (fraction of width), then let the editor blend seams over
+        the whole panel. (Tried 2026-12-14: a GrabCut-silhouette paste + Telea-inpainted hole + close-up blend made
+        it worse: duplicated laptop, smeared/extended whiteboard frame. Kept this version; see journal.)"""
+        from PIL import ImageFilter
+        im = Image.open(src).convert("RGB")
+        W, H = im.size
+        b = boxes[who]["box"]
+        m = 0.015
+        x0, y0, x1, y1 = (max(0, int((b[0] - m) * W)), max(0, int((b[1] - m) * H)),
+                          min(W, int((b[2] + m) * W)), min(H, int((b[3] + m) * H)))
+        cut = im.crop((x0, y0, x1, y1))
+        ring = im.crop((max(0, x0 - 30), max(0, y0 - 30), min(W, x1 + 30), y0)).resize((1, 1), Image.BOX)
+        fill = ring.getpixel((0, 0)) if y0 > 0 else (226, 222, 212)
+        canvas = im.copy()
+        hole = Image.new("RGB", (x1 - x0, y1 - y0), fill)
+        for o, ob in boxes.items():  # keep the other character's pixels inside the hole
+            if o == who:
+                continue
+            ob = ob["box"]
+            ox0, oy0, ox1, oy1 = int(ob[0] * W), int(ob[1] * H), int(ob[2] * W), int(ob[3] * H)
+            ix0, iy0, ix1, iy1 = max(x0, ox0), max(y0, oy0), min(x1, ox1), min(y1, oy1)
+            if ix1 > ix0 and iy1 > iy0:
+                hole.paste(im.crop((ix0, iy0, ix1, iy1)), (ix0 - x0, iy0 - y0))
+        canvas.paste(hole.filter(ImageFilter.GaussianBlur(2)), (x0, y0))
+        nw, nh = int(cut.width * scale), int(cut.height * scale)
+        cut = cut.resize((nw, nh), Image.LANCZOS)
+        cx = (x0 + x1) / 2 + dx * W
+        px, py = int(cx - nw / 2), y1 - nh  # bottom-centre anchored (characters stay on the floor/desk line)
+        f = max(6, int(min(nw, nh) * 0.06))  # feathered edges: no straight cut line for the editor to keep
+        mask = Image.new("L", (nw, nh), 0)
+        ImageDraw.Draw(mask).rectangle((f, f, nw - 1 - f, nh - 1), fill=255)  # bottom edge stays hard (floor line)
+        mask = mask.filter(ImageFilter.GaussianBlur(f / 2))
+        canvas.paste(cut, (px, py), mask)
+        pp = out.with_name(out.stem + "__comp.png")
+        canvas.save(pp)
+        mg = 0.05  # region the seam guard zooms into: old box + new box + margin
+        self.seam_region[str(out)] = (max(0, min(x0, px) / W - mg), max(0, min(y0, py) / H - mg),
+                                      min(1, max(x1, px + nw) / W + mg), min(1, max(y1, py + nh) / H + mg))
+        return self.edit(pp, "Clean up this pencil comic panel: blend any visible seams, flat blank patches and cut "
+                             "edges into the surrounding background (wall, window, skyline, desk) so it looks like one "
+                             "seamless drawing. Keep both characters, their size, position, pose and face exactly "
+                             "unchanged. Same monochrome graphite pencil and ink style. No text, no speech bubbles.",
+                         seed, out, tone_ref=src)
+
+    def redraw(self, src: Path, chars, boxes: dict, who: str, side: str, seed: int, out: Path, rnd: int):
+        """FLUX 3 re-draw: same layout (judge boxes -> FLUX 3 bbox), scene from the judge, target character turned."""
+        import yaml
+        from gen_batch import build_prompt
+        cov = yaml.safe_load((ROOT / "data/coverage.yaml").read_text())
+        if not hasattr(self, "scene"):
+            self.scene = {}
+        if str(src) not in self.scene:
+            txt, _ = self.judge.ask(src, "Describe this comic panel in two sentences for an illustrator: who is in it, "
+                                         "where each one is (left/right), their pose, expression and what they hold, "
+                                         "and the background. Do not mention the drawing style.", max_tokens=160)
+            self.scene[str(src)] = txt.strip()
+        scene = self.scene[str(src)]
+        firm = "" if rnd == 1 else f" Clear {side}-facing profile: snout or face, eyes and chest point to the {side}."
+        turn = (f"{NAME[who]} is turned to face the {side} side of the picture (the viewer's {side}).{firm} "
+                "Everything else as described.")
+        bbox = []
+        for c in chars:
+            b = boxes.get(c, {}).get("box")
+            if b:
+                d = (f"{NAME[c]}, facing {side}" if c == who else NAME[c])
+                bbox.append({"id": c, "bbox": [int(b[1] * 1000), int(b[0] * 1000), int(b[3] * 1000), int(b[2] * 1000)],
+                             "desc": d})
+        sc = {"char": "duo" if len(chars) > 1 else chars[0], "text": f"{scene} {turn}", "bbox": bbox}
+        prompt = build_prompt(sc, cov["canon"], use_bbox=len(chars) > 1)
+        refs = [self.facing_ref(who, side)] + [str(ROOT / "data/refs" / f"{x}.png") for c in chars if c != who
+                                               for x in cov["refs"][c][:1]]
+        img = Image.open(src)
+        t = time.time()
+        r = self.generator("flux3").generate_image(seed=seed, prompt=prompt, image_paths=refs, width=img.width,
+                                                   height=img.height, num_inference_steps=16)
+        r.image.save(out)
+        out.with_suffix(".prompt.txt").write_text(prompt)
+        return round(time.time() - t, 2)
+
+    def crop_turn(self, src: Path, who: str, boxes: dict, side: str, seed: int, out: Path, rnd: int, instr: str):
+        """Turn one character by editing only its own region (4B + A5 edit on the crop + direction-matched profile
+        ref), then paste back with a feathered mask. Layout, the other character and the props stay untouched.
+        (Trial 2b: a whole-panel FLUX 3 re-draw changed composition and style; trial 1: whole-panel edits barely
+        changed the pose.)"""
+        from PIL import ImageFilter
+        im = Image.open(src).convert("RGB")
+        W, H = im.size
+        b = boxes[who]["box"]
+        m = 0.04
+        x0, y0, x1, y1 = (max(0, int((b[0] - m) * W)), max(0, int((b[1] - m) * H)),
+                          min(W, int((b[2] + m) * W)), min(H, int((b[3] + m) * H)))
+        crop = im.crop((x0, y0, x1, y1))
+        crop = crop.resize((max(256, crop.width // 16 * 16), max(256, crop.height // 16 * 16)))
+        cp = out.with_name(out.stem + "__crop-in.png")
+        crop.save(cp)
+        oc = out.with_name(out.stem + "__crop.png")
+        firm = "" if rnd == 1 else " The turn must be obvious: a clear side view."
+        pose = self.pose(cp, who)  # trial 2c: turns dropped the raised finger / thumbs-up and the smile
+        dt = self.edit(cp, f"Redraw {NAME[who]} turned to face the {side} edge of the picture (the viewer's {side}), in "
+                           f"a clear {side}-facing profile like the second reference image: head, snout or face and "
+                           f"chest point {side}.{firm} Keep the same expression and gesture: {pose}. Same size and "
+                           "place in the frame, same outfit, same furniture and background, same graphite pencil and "
+                           "ink style. No text.",
+                       seed, oc, refs=[self.facing_ref(who, side)])
+        new = Image.open(oc).convert("RGB").resize((x1 - x0, y1 - y0), Image.LANCZOS)
+        f = max(8, int(min(new.size) * 0.05))
+        mask = Image.new("L", new.size, 0)
+        ImageDraw.Draw(mask).rectangle((f if x0 > 0 else 0, f if y0 > 0 else 0, new.width - 1 - (f if x1 < W else 0),
+                                        new.height - 1 - (f if y1 < H else 0)), fill=255)
+        mask = mask.filter(ImageFilter.GaussianBlur(f / 2))
+        im.paste(new, (x0, y0), mask)
+        im.save(out)
+        self.tone_log[str(out)] = {**self.tone_log.get(str(oc), {}), "pose": pose}
+        return dt
+
+    def pose(self, crop: Path, who: str) -> str:
+        """Short judge description of the character's expression and hands, to restate in a turn prompt."""
+        key = (Image.open(crop).tobytes()[:4096], who)
+        if key not in self.pose_cache:
+            txt, _ = self.judge.ask(crop, f"In under 15 words, describe {NAME[who]}'s facial expression and exactly what "
+                                          "its hands are doing (e.g. 'smiling, right hand thumbs-up, left hand on "
+                                          "laptop').", max_tokens=40)
+            self.pose_cache[key] = txt.strip().strip(".").replace("\n", " ")[:140]
+            print(f"[loop] pose({who}): {self.pose_cache[key]}", flush=True)
+        return self.pose_cache[key]
+
+    def facing_ref(self, who: str, side: str) -> str:
+        """Profile reference crop for `who`, mirrored when needed so it faces `side` (direction asked to the judge)."""
+        src = ROOT / "data/refs" / f"{POSE_REFS[(who, side)]}.png"
+        dst = ROOT / "data/refs/facing" / f"{src.stem}__{side}.png"
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            r = self.judge.yesno(src, f"Is the character facing toward the {side} side of the image?")
+            im = Image.open(src)
+            (im if r["answer"] else im.transpose(Image.FLIP_LEFT_RIGHT)).save(dst)
+        return str(dst)
+
+    def outpaint(self, src: Path, scale: float, anchor: str, seed: int, out: Path):
+        from outpaint_panel import PROMPT, pad
+        padded = pad(Image.open(src).convert("RGB"), scale, anchor)
+        pp = out.with_name(out.stem + "__pad.png")
+        padded.save(pp)
+        return self.edit(pp, PROMPT, seed, out, tone_ref=src)
+
+    def boxes(self, img: Path):
+        res = self.judge.locate(img)
+        return {c["label"]: c for c in res.get("chars", []) if c.get("box")}, res.get("s")
+
+    def inventory(self, img: Path):
+        import json as _j
+        txt, _ = self.judge.ask(img, "List the distinct objects in this picture (not the characters themselves), as a "
+                                     "JSON array of short nouns.", max_tokens=80, prefill="[")
+        try:
+            objs = [str(o).lower() for o in _j.loads(txt) if isinstance(o, str)]
+        except Exception:
+            objs = []
+        skip = ("panda", "dragon", "glasses", "spectacles", "hoodie", "thumbs", "hand", "paw", "claw", "horn", "scale")
+        objs = [o for o in dict.fromkeys(objs) if not any(k in o for k in skip)][:8]
+        # the list itself can hallucinate (8B listed a "window" in a panel with none): keep only confirmed objects
+        return [o for o in objs if self.judge.yesno(img, f"Is there a {o} in this picture?")["answer"]]
+
+    def guards(self, start: Path, cand: Path, instr: str, objs, composite: bool, turn: bool = False):
+        """Things the judge must confirm did NOT happen: unrequested changes, lost objects, paste seams."""
+        t = time.time()
+        out = {}
+        r = self.judge.compare(start, cand, "Image 1 is the original comic panel and image 2 is an edited version. "
+                                            f"The requested edit was: \"{instr}\". Apart from that requested edit, "
+                                            "was any other object added, removed or clearly changed in image 2?")
+        out["other_change"] = r["answer"]
+        low = instr.lower()
+        out["lost_objects"] = [o for o in objs if o.split()[-1] not in low
+                               and not self.judge.yesno(cand, f"Is there a {o} in this picture?")["answer"]
+                               and self.judge.compare(start, cand, f"Image 1 is the original, image 2 the edited "
+                                                      f"version. Is there a {o} in image 1 that is missing from "
+                                                      "image 2?")["answer"]]  # confirm: single-image answers flip
+        if composite:  # ask on a close-up of the touched region: small stubs are invisible at panel scale (2c)
+            reg = self.seam_region.get(str(cand))
+            tgt = cand
+            if reg:
+                im = Image.open(cand)
+                W, H = im.size
+                tgt = Path(cand).with_name(Path(cand).stem + "__seamq.png")
+                im.crop((int(reg[0] * W), int(reg[1] * H), int(reg[2] * W), int(reg[3] * H))).save(tgt)
+            out["seam"] = self.judge.yesno(tgt, "Look carefully for editing artifacts: is there a visible rectangular "
+                                                "seam, a pasted patch with straight cut edges, a smudged blank patch, "
+                                                "a duplicated object edge, or a line that stops abruptly in this "
+                                                "drawing?")["answer"]
+        if turn:  # the turn must keep expression and gesture
+            out["pose_lost"] = self.judge.compare(start, cand, "Image 1 is the original, image 2 the edited version "
+                                                  "where one character was turned. Apart from the turn, did that "
+                                                  "character lose its gesture (e.g. a raised finger or thumbs-up "
+                                                  "disappeared) or clearly change its facial expression?")["answer"]
+        out["guards_s"] = round(time.time() - t, 2)
+        return out
+
+    def flags(self, img: Path, chars):
+        char = "duo" if len(chars) > 1 else chars[0]
+        cap = ", ".join({"panda": "dvpnda panda", "dragon": "vbdrgn wingless dragon"}[c] for c in chars)
+        res = self.judge.checklist(img, cap, char)
+        return [f for f in res.get("flags", []) if f.startswith(ANATOMY)], res.get("s")
+
+    def identity(self, img: Path, who: str, box):
+        from score import id_scores
+        im = Image.open(img).convert("RGB")
+        if box:
+            W, H = im.size
+            im = im.crop((int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)))
+        return id_scores(im, who)["id_margin"]
+
+
+def silhouette(im, box, dil=0.03):
+    """Character mask from OpenCV GrabCut initialised with the judge box (largest component, closed, dilated by
+    `dil` of the box size so horn tips and outline strokes come along). uint8 HxW, 255 = character."""
+    import cv2
+    import numpy as np
+    a = np.asarray(im.convert("RGB"))[..., ::-1].copy()
+    H, W = a.shape[:2]
+    k = 2
+    sm = cv2.resize(a, (W // k, H // k), interpolation=cv2.INTER_AREA)
+    x0, y0 = max(1, int(box[0] * W / k)), max(1, int(box[1] * H / k))
+    x1, y1 = min(W // k - 2, int(box[2] * W / k)), min(H // k - 2, int(box[3] * H / k))
+    ms = np.zeros(sm.shape[:2], np.uint8)
+    cv2.grabCut(sm, ms, (x0, y0, x1 - x0, y1 - y0), np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_RECT)
+    fg = np.where((ms == 1) | (ms == 3), 255, 0).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(fg)
+    if n > 1:
+        fg = np.where(lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA]), 255, 0).astype(np.uint8)
+    d = max(3, int(dil * max(x1 - x0, y1 - y0)))
+    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    fg = cv2.dilate(fg, np.ones((2 * d + 1, 2 * d + 1), np.uint8))
+    return cv2.resize(fg, (W, H), interpolation=cv2.INTER_NEAREST)
+
+
+def tone_to(img, ref):
+    """Gamma (tone_match.curve, paper range protected) that brings img's lightness histogram closest to ref's."""
+    import numpy as np
+    from tone_match import curve, tone_hist
+    target = tone_hist(ref)
+    small = img.resize((256, max(1, int(256 * img.height / img.width))))
+    dist = lambda g: float(np.abs(tone_hist(curve(small, g)) - target).sum())
+    best = float(min(np.arange(0.7, 1.81, 0.05), key=dist))
+    info = {"gamma": round(best, 2), "tone_before": round(dist(1.0), 4), "tone_after": round(dist(best), 4)}
+    return (img if abs(best - 1.0) < 1e-6 else curve(img, best)), info
+
+
+def area(b):
+    return (b[2] - b[0]) * (b[3] - b[1])
+
+
+def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, chars, instr: str):
+    """Make one candidate per seed for this step; returns [(path, seconds)]."""
+    who = step.get("who")
+    res = []
+    duo = len(chars) > 1
+    src_boxes = T.boxes(src)[0] if (duo or step["kind"] in ("scale", "face")) else {}
+    for sd in seeds:
+        p = out / f"r{rnd}-{step['i']}-s{sd}.png"
+        if step["kind"] in ("scale", "zoom", "move") and duo and who in src_boxes:
+            f = step.get("factor", 1.0) if step["kind"] != "scale" else step["factor"] ** (1 + 0.15 * (rnd - 1))
+            dx = 0.0 if step["kind"] != "move" else (-0.08 if step["side"] == "left" else 0.08) * (1 + 0.5 * (rnd - 1))
+            dt = T.composite(src, who, src_boxes, f if step["kind"] != "move" else 1.0, dx, sd, p)
+        elif step["kind"] == "scale":
+            src_box = src_boxes.get(who, {}).get("box")
+            cx = ((src_box[0] + src_box[2]) / 2) if src_box else 0.5
+            anchor = "b" + ("l" if cx < 0.4 else "r" if cx > 0.6 else "")
+            dt = T.outpaint(src, step["factor"] ** (1 + 0.15 * (rnd - 1)), anchor, sd, p)
+        elif step["kind"] == "move":
+            dt = T.outpaint(src, 0.85, "b" + step["side"][0], sd, p)
+        elif step["kind"] == "zoom":
+            dt = T.edit(src, f"Zoom in: show {NAME[who]} larger and closer to the viewer, filling more of the panel. "
+                             "Keep the character's identity, pose, expression and the drawing style unchanged. No text.",
+                        sd, p)
+        elif step["kind"] == "face":
+            dt = T.crop_turn(src, who, src_boxes, step["side"], sd, p, rnd, instr) if who in src_boxes else \
+                T.redraw(src, chars, src_boxes, who, step["side"], sd, p, rnd)
+        else:
+            dt = T.edit(src, f"{instr}. Keep the characters' identity, the background and the graphite pencil style "
+                             "unchanged. No text, no speech bubbles.", sd, p)
+        res.append((p, dt))
+    return res
+
+
+def check(T: Tools, step: dict, src_boxes: dict, cand: Path, instr: str):
+    who = step.get("who")
+    b, s1 = T.boxes(cand)
+    info = {"locate_s": s1, "boxes": {k: v["box"] for k, v in b.items()}}
+    if step["kind"] in ("scale", "zoom"):
+        if who not in b or who not in src_boxes:
+            return False, {**info, "why": f"{who} not found"}
+        ratio = area(b[who]["box"]) / max(area(src_boxes[who]["box"]), 1e-6)
+        rel = ratio
+        others = [c for c in src_boxes if c != who and c in b]
+        if others:  # relative to the other character: shrinking the whole scene is not "make the panda smaller"
+            o = others[0]
+            rel = ratio / max(area(b[o]["box"]) / max(area(src_boxes[o]["box"]), 1e-6), 1e-6)
+        ok = rel < 0.92 if step["kind"] == "scale" else rel > 1.08
+        return ok, {**info, "area_ratio": round(ratio, 3), "relative_ratio": round(rel, 3)}
+    if step["kind"] == "move":
+        if who not in b or who not in src_boxes:
+            return False, {**info, "why": f"{who} not found"}
+        c0 = (src_boxes[who]["box"][0] + src_boxes[who]["box"][2]) / 2
+        c1 = (b[who]["box"][0] + b[who]["box"][2]) / 2
+        shift = c1 - c0
+        rel = shift
+        others = [c for c in src_boxes if c != who and c in b]
+        if others:  # relative to the other character (a whole-scene pan is not "move the panda")
+            o = others[0]
+            rel = shift - ((b[o]["box"][0] + b[o]["box"][2]) / 2 - (src_boxes[o]["box"][0] + src_boxes[o]["box"][2]) / 2)
+        return (rel < -0.04 if step["side"] == "left" else rel > 0.04), {**info, "x_shift": round(shift, 3),
+                                                                         "relative_shift": round(rel, 3)}
+    if step["kind"] == "face":
+        q = f"Is {NAME[who]} facing toward the {step['side']} side of the image (the viewer's {step['side']})?"
+    else:
+        q = f"Does this image satisfy this request: \"{instr}\"?"
+    r = T.judge.yesno(cand, q)
+    return r["answer"], {**info, "question": q, "judge_raw": r["raw"], "yesno_s": r["s"]}
+
+
+def sheet(paths, labels, out):
+    T = 360
+    ims = [Image.open(p).convert("RGB") for p in paths]
+    h = int(T * ims[0].height / ims[0].width)
+    s = Image.new("RGB", (T * len(ims), h + 36), "white")
+    d = ImageDraw.Draw(s)
+    for k, (im, lab) in enumerate(zip(ims, labels)):
+        im.thumbnail((T - 6, h))
+        s.paste(im, (k * T + 3, 36))
+        d.text((k * T + 4, 2), lab[:58], fill="black")
+        d.text((k * T + 4, 16), lab[58:116], fill="black")
+    s.save(out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--start", required=True)
+    ap.add_argument("--instruct", action="append", required=True)
+    ap.add_argument("--chars", action="append", required=True, choices=["panda", "dragon"])
+    ap.add_argument("--candidates", type=int, default=3)
+    ap.add_argument("--rounds", type=int, default=3)
+    ap.add_argument("--judge", default="mlx-community/Qwen3-VL-8B-Instruct-4bit")  # 8B: catches over-edits/seams
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--independent", action="store_true",
+                    help="every instruction starts from --start (pass-rate evaluation) instead of chaining")
+    a = ap.parse_args()
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    log = open(out / "loop.jsonl", "a")
+    T = Tools(a.judge)
+    print(f"[gen] load_s: {T.judge.load_s} judge={a.judge}", flush=True)
+    cur = Path(a.start)
+    start_boxes, _ = T.boxes(cur)
+    base_flags, _ = T.flags(cur, a.chars)
+    base_id = {c: T.identity(cur, c, start_boxes.get(c, {}).get("box")) for c in a.chars}
+    base_objs = T.inventory(cur)
+    print(f"[loop] start objects: {base_objs}", flush=True)
+    log.write(json.dumps({"event": "start", "image": str(cur), "flags": base_flags, "identity": base_id,
+                          "boxes": {k: v["box"] for k, v in start_boxes.items()}}) + "\n")
+    n = 0
+    for si, instr in enumerate(a.instruct, 1):
+        if a.independent:
+            cur = Path(a.start)
+        step = {**parse(instr, a.chars), "i": si}
+        print(f"[loop] step {si}: '{instr}' -> {step}", flush=True)
+        done = False
+        for rnd in range(1, a.rounds + 1):
+            src_boxes, _ = T.boxes(cur)
+            seeds = [100 * rnd + k for k in range(1, a.candidates + 1)]
+            scored = []
+            for p, gen_s in candidates(T, step, cur, seeds, rnd, out, a.chars, instr):
+                n += 1
+                ok, info = check(T, step, src_boxes, p, instr)
+                fl, fl_s = T.flags(p, a.chars)
+                b, _ = T.boxes(p)
+                ids = {c: T.identity(p, c, b.get(c, {}).get("box")) for c in a.chars}
+                new_flags = [f for f in fl if f not in base_flags]
+                id_drop = max(base_id[c] - ids[c] for c in a.chars)
+                g = T.guards(cur, p, instr, base_objs if a.independent or si == 1 else T.inventory(cur),
+                             composite=len(a.chars) > 1 and step["kind"] in ("scale", "zoom", "move"),
+                             turn=step["kind"] == "face")
+                if step["kind"] in ("scale", "zoom", "move"):
+                    g["other_change"] = False  # layout changes by design here; judged by objects/seam/identity
+                guard_fail = (g["other_change"] or bool(g["lost_objects"]) or g.get("seam", False)
+                              or g.get("pose_lost", False))
+                id_limit = 0.08 if step["kind"] == "face" else 0.05  # a turned head embeds a bit differently
+                passed = ok and not new_flags and id_drop <= id_limit and not guard_fail
+                rec = {"event": "candidate", "step": si, "instruction": instr, "action": step, "round": rnd,
+                       "image": str(p), "gen_s": gen_s, "check_ok": ok, "new_flags": new_flags, "flags_s": fl_s,
+                       "identity": ids, "id_drop": round(id_drop, 4), "pass": passed, "tone": T.tone_log.get(str(p)),
+                       **g, **info}
+                log.write(json.dumps(rec) + "\n")
+                log.flush()
+                scored.append(rec)
+                print(f"[gen] image {n} step={si} round={rnd} pass={passed} check={ok} new_flags={new_flags} "
+                      f"id_drop={id_drop:.3f} guards={ {k: v for k, v in g.items() if k != 'guards_s'} } image_s: {gen_s}", flush=True)
+            sheet([cur] + [r["image"] for r in scored],
+                  ["START"] + [f"{'PASS' if r['pass'] else 'fail'} chk={r['check_ok']} flags={r['new_flags']} "
+                               f"id-{r['id_drop']:.2f}" for r in scored], out / f"round-{rnd}-step-{si}.png")
+            good = [r for r in scored if r["pass"]]
+            if good:
+                best = max(good, key=lambda r: -r["id_drop"])
+                cur = Path(best["image"])
+                log.write(json.dumps({"event": "accept", "step": si, "round": rnd, "image": str(cur)}) + "\n")
+                print(f"[loop] step {si} accepted {cur.name} in round {rnd}", flush=True)
+                done = True
+                break
+        if not done:
+            log.write(json.dumps({"event": "give_up", "step": si, "rounds": a.rounds}) + "\n")
+            print(f"[loop] step {si} not satisfied after {a.rounds} rounds; keeping previous image", flush=True)
+    Image.open(cur).save(out / "final.png")
+    log.write(json.dumps({"event": "final", "image": str(cur)}) + "\n")
+    print(f"[loop] final {cur}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

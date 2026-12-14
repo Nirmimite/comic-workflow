@@ -1,0 +1,90 @@
+# HELD-OUT evaluation scenarios. Never add these exact view/pose/expression combinations to
+# data/coverage.yaml or to any training set. Canon/style/forbid text is reused from coverage.yaml.
+# bbox: FLUX 3 only, [top, left, bottom, right] on a 0-1000 grid (mflux flux3 README).
+
+seeds: [7, 42]
+size: 1024
+
+scenarios:
+  # --- single Dragon ---
+  - id: e01-dragon-pouring-tea
+    char: dragon
+    text: "Medium shot, three-quarter view facing right. Vibe Dragon seated at a desk pouring tea from a plain teapot into a small blank cup, calm faint smile."
+  - id: e02-dragon-rear-server-rack
+    char: dragon
+    text: "Medium shot, rear three-quarter view. Vibe Dragon standing in front of a server rack, one clawed hand raised to it, head slightly turned so his snout and whiskers are visible."
+  - id: e03-dragon-surprised-closeup
+    char: dragon
+    text: "Close-up, front view. Vibe Dragon surprised, eyes wide open, whiskers lifted, mouth slightly open."
+  # --- single Panda ---
+  - id: e04-panda-phone-profile
+    char: panda
+    text: "Medium shot, pure left-facing profile. Dev Panda standing, staring anxiously at a blank smartphone held in both paws; spectacles clearly visible in profile."
+  - id: e05-panda-whiteboard-fullbody
+    char: panda
+    text: "Full body, three-quarter view facing left. Dev Panda standing at a blank whiteboard, pointing at it with a marker, excited open-mouthed smile."
+  - id: e06-panda-yawning-mug
+    char: panda
+    text: "Medium close-up, front view. Dev Panda seated, yawning widely, holding a blank coffee mug, spectacles slightly crooked but on."
+  # --- two-shots ---
+  - id: e07-duo-side-by-side-desk
+    char: duo
+    text: "Medium wide shot. Dev Panda on the left and Vibe Dragon on the right, both seated side by side at one desk, both looking at Panda's blank laptop; Panda worried, Dragon calm."
+    bbox:
+      - {id: panda, bbox: [250, 40, 1000, 480], desc: "Dev Panda seated, worried, spectacles on, dark hoodie"}
+      - {id: dragon, bbox: [80, 520, 1000, 960], desc: "Vibe Dragon seated, calm, horns and whiskers, no clothing"}
+  - id: e08-duo-dragon-left-shoulder-pat
+    char: duo
+    text: "Medium shot. Vibe Dragon on the LEFT standing, resting one clawed hand on the shoulder of Dev Panda on the RIGHT who is seated and slumped; Dragon kind, Panda relieved."
+    bbox:
+      - {id: dragon, bbox: [40, 30, 1000, 520], desc: "Vibe Dragon standing, kind expression, hand on Panda's shoulder"}
+      - {id: panda, bbox: [330, 450, 1000, 970], desc: "Dev Panda seated, slumped, relieved, spectacles on"}
+  - id: e09-duo-panda-behind-dragon
+    char: duo
+    text: "Medium shot. Vibe Dragon seated at a desk in the foreground on the right, Dev Panda standing behind him on the left leaning in and pointing at Dragon's blank monitor; Panda excited, Dragon skeptical."
+    bbox:
+      - {id: panda, bbox: [60, 60, 900, 480], desc: "Dev Panda standing behind, pointing, excited, spectacles on"}
+      - {id: dragon, bbox: [250, 420, 1000, 980], desc: "Vibe Dragon seated, skeptical half-lidded eyes"}
+  - id: e10-duo-walking-fullbody
+    char: duo
+    text: "Wide shot, full bodies. Dev Panda and Vibe Dragon walking side by side down an office corridor toward the viewer, Panda talking animatedly, Dragon listening with a small smile, Dragon's long tail trailing behind."
+    bbox:
+      - {id: panda, bbox: [300, 120, 1000, 480], desc: "Dev Panda walking, talking, spectacles on, hoodie"}
+      - {id: dragon, bbox: [100, 500, 1000, 900], desc: "Vibe Dragon walking upright, listening, tail trailing"}
+  # --- v2 (2026-12-13): harder held-out two-shots: Dragon-left layouts, depth/overlap, size contrast, prop contact
+  - id: e11-duo-dragon-left-hands-laptop
+    char: duo
+    text: "Medium shot. Vibe Dragon standing on the LEFT handing a closed laptop to Dev Panda standing on the RIGHT, who reaches for it; Dragon calm, Panda hopeful."
+    bbox:
+      - {id: dragon, bbox: [60, 40, 1000, 500], desc: "Vibe Dragon standing, calm, holding out a closed laptop"}
+      - {id: panda, bbox: [300, 560, 1000, 960], desc: "Dev Panda standing, hopeful, reaching for the laptop, spectacles on"}
+  - id: e12-duo-dragon-leans-over-panda
+    char: duo
+    text: "Medium shot. Dev Panda seated at a laptop in the foreground, lower centre; Vibe Dragon behind him, leaning over his shoulder from above to read the screen; Panda tense, Dragon amused."
+    bbox:
+      - {id: dragon, bbox: [0, 250, 600, 900], desc: "Vibe Dragon behind, leaning over, amused, horns and whiskers"}
+      - {id: panda, bbox: [380, 150, 1000, 700], desc: "Dev Panda seated in front, tense, spectacles on, dark hoodie"}
+  - id: e13-duo-dragon-right-foreground-large
+    char: duo
+    text: "Wide shot with depth. Vibe Dragon large in the RIGHT foreground sipping from a mug, Dev Panda small in the LEFT background frantically typing at a far desk."
+    bbox:
+      - {id: panda, bbox: [380, 60, 720, 380], desc: "Dev Panda small in the background, typing frantically"}
+      - {id: dragon, bbox: [80, 480, 1000, 990], desc: "Vibe Dragon large in the foreground, sipping from a mug"}
+  - id: e14-duo-dragon-left-seated-panda-pointing
+    char: duo
+    text: "Medium wide shot. Vibe Dragon seated on the LEFT with arms crossed; Dev Panda standing on the RIGHT pointing excitedly at a blank wall screen; Dragon skeptical, Panda excited."
+    bbox:
+      - {id: dragon, bbox: [200, 30, 1000, 460], desc: "Vibe Dragon seated, arms crossed, skeptical"}
+      - {id: panda, bbox: [120, 540, 1000, 900], desc: "Dev Panda standing, pointing, excited, spectacles on"}
+  - id: e15-duo-panda-asleep-dragon-mug
+    char: duo
+    text: "Medium shot at night. Dev Panda on the LEFT asleep with his head on the desk beside a laptop; Vibe Dragon on the RIGHT quietly setting a steaming mug next to him."
+    bbox:
+      - {id: panda, bbox: [450, 40, 1000, 560], desc: "Dev Panda asleep, head on the desk, spectacles on"}
+      - {id: dragon, bbox: [40, 520, 1000, 980], desc: "Vibe Dragon standing, gently setting down a mug"}
+  - id: e16-duo-back-to-back
+    char: duo
+    text: "Medium shot. Dev Panda on the LEFT and Vibe Dragon on the RIGHT sitting back to back on the floor, each looking away to opposite sides; both thoughtful."
+    bbox:
+      - {id: panda, bbox: [250, 40, 1000, 500], desc: "Dev Panda seated on the floor, facing left, thoughtful"}
+      - {id: dragon, bbox: [150, 500, 1000, 960], desc: "Vibe Dragon seated on the floor, facing right, thoughtful"}

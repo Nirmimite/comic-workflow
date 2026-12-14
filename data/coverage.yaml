@@ -1,0 +1,52 @@
+# Coverage grid for the training set. `have` = on-model instances already in published comics
+# (001, 005, 006 Dragon excluded: baby form / robe). Each cell with a `batch` gets a generation prompt.
+# Targets: ~30 Panda, ~30 Dragon, 15-20 two-shots, ~10 backgrounds.
+
+canon:
+  panda: >-
+    Dev Panda: an adult giant panda drawn as a young developer. Round black-and-white face, black ear
+    patches and eye patches, small black nose. Always wears complete dark round-rim spectacles with two
+    lenses and a bridge, visible in every view including profile. Wears a plain dark charcoal hoodie with
+    white drawstrings and no lettering. Black paws. Curious, capable, expressive.
+  dragon: >-
+    Vibe Dragon: an adult Eastern-style dragon who is an experienced principal engineer. Long angular
+    snout, several defined swept-back horns, a spiky dorsal mane, two long thin whiskers, fully scaled
+    body with pale ribbed belly scales, clawed hands with four fingers, mature focused half-lidded eyes.
+    Upright, human-like seated or standing posture. No clothing, no robe, no glasses. Not baby-like,
+    not elderly, no grey beard, no wrinkles. Calm, dry, kind.
+  style: >-
+    Detailed graphite pencil shading with confident black ink contours on warm ivory paper texture.
+    Monochrome greys only. Same rendering, line weight and paper tone as the attached references.
+  forbid: >-
+    No text, letters, numbers or symbols anywhere. No speech bubbles, captions, panel borders,
+    signature or watermark. Mugs, laptops, books and screens must be blank.
+
+refs:
+  panda: [panda-004-p1-excited-3q, panda-002-r1-worried-3q, panda-002-r2-listening-profile, panda-007-p1-panicked-front]
+  dragon: [dragon-004-p2-sipping-profile, dragon-004-p4-pointing-3q, dragon-002-r1-armscrossed-3q, dragon-007-p2-relaxed-3q]
+
+cells:
+  # ---------- Dragon (have ~13; biggest gaps: rear/back views, full body, emotional range) ----------
+  - {id: dragon-profile-left-neutral, char: dragon, have: 2, batch: 1, shot: "medium shot, upper body", view: "pure left-facing profile", pose: "seated upright at a desk, hands resting on the desk", expr: "calm neutral, eyes open"}
+  - {id: dragon-back-over-shoulder, char: dragon, have: 0, batch: 1, shot: "medium shot", view: "seen from behind, head turned to look back over his right shoulder", pose: "standing at a window", expr: "dry knowing half-smile"}
+  - {id: dragon-front-laughing, char: dragon, have: 0, batch: 1, shot: "medium close-up", view: "facing the viewer, front view", pose: "seated, one hand on his chest", expr: "genuine open-mouthed laugh, eyes squeezed shut"}
+  - {id: dragon-3q-startled, char: dragon, have: 1, batch: 1, shot: "medium shot", view: "three-quarter view facing right", pose: "seated, leaning back, holding a blank mug that is spilling slightly", expr: "startled, eyes wide, whiskers flared"}
+  - {id: dragon-3q-vulnerable, char: dragon, have: 0, batch: 1, shot: "medium close-up", view: "three-quarter view facing left", pose: "seated, shoulders slightly slumped, looking down at a blank laptop", expr: "quietly worried, uncertain, kind eyes"}
+  - {id: dragon-fullbody-standing, char: dragon, have: 0, batch: 1, shot: "full body, head to tail tip", view: "three-quarter view facing right", pose: "standing upright on two legs, arms folded, long tail curling on the floor", expr: "composed, mildly amused"}
+  - {id: dragon-typing, char: dragon, have: 0, batch: 1, shot: "medium shot", view: "three-quarter view facing left", pose: "seated at a desk, typing on a blank laptop with clawed fingers", expr: "focused concentration"}
+  - {id: dragon-facepalm, char: dragon, have: 0, batch: 1, shot: "medium close-up", view: "three-quarter view facing right", pose: "seated, one clawed hand covering his eyes", expr: "exasperated but affectionate sigh"}
+  - {id: dragon-sheepish-wrong, char: dragon, have: 0, batch: 1, shot: "medium close-up", view: "front three-quarter view", pose: "seated, scratching the back of his head with one claw", expr: "sheepish, admitting he was wrong, small embarrassed smile"}
+  - {id: dragon-3q-rear-whiteboard, char: dragon, have: 0, batch: 2, shot: "medium shot", view: "rear three-quarter view", pose: "standing, drawing boxes and arrows on a blank whiteboard with a marker", expr: "concentrating"}
+  # ---------- Panda (have ~18; gaps: back/rear, full body, strong negative emotions) ----------
+  - {id: panda-back-at-desk, char: panda, have: 1, batch: 1, shot: "medium shot", view: "seen from behind, slight rear three-quarter so one spectacle arm is visible", pose: "seated in an office chair at a desk with a blank monitor", expr: "n/a"}
+  - {id: panda-profile-right-glasses, char: panda, have: 1, batch: 1, shot: "medium close-up", view: "pure right-facing profile, spectacles clearly visible on his face", pose: "seated, looking at a blank screen", expr: "skeptical squint"}
+  - {id: panda-fullbody-standing, char: panda, have: 0, batch: 1, shot: "full body, head to feet", view: "front three-quarter view", pose: "standing, holding a closed blank laptop under one arm", expr: "proud confident smile"}
+  - {id: panda-frustrated, char: panda, have: 0, batch: 2, shot: "medium close-up", view: "front view", pose: "seated, both paws gripping his head", expr: "frustrated, gritted teeth"}
+  - {id: panda-asleep-desk, char: panda, have: 0, batch: 2, shot: "medium shot", view: "three-quarter view", pose: "asleep with his head on the desk next to a blank laptop, spectacles askew but still on", expr: "asleep"}
+  # ---------- Two-shots (have ~10, almost all side-by-side; gaps: crossed positions, contact, handover) ----------
+  - {id: duo-dragon-left-handover, char: duo, have: 0, batch: 1, shot: "medium wide shot", view: "Dragon on the LEFT, Panda on the RIGHT, both three-quarter", pose: "Dragon hands Panda a blank coffee mug across the desk; Panda reaches to take it", expr: "Dragon kind, Panda grateful and tired"}
+  - {id: duo-shared-laptop, char: duo, have: 1, batch: 1, shot: "medium shot", view: "Panda on the left seated, Dragon standing behind him leaning over his shoulder", pose: "both looking at the same blank laptop screen, Dragon pointing at it", expr: "Panda surprised, Dragon focused"}
+  - {id: duo-high-five, char: duo, have: 0, batch: 1, shot: "medium wide shot", view: "Panda on the right, Dragon on the left, facing each other in profile", pose: "standing, giving each other a high five over the desk", expr: "both happy, celebrating"}
+  - {id: duo-back-view-window, char: duo, have: 0, batch: 2, shot: "wide shot", view: "both seen from behind", pose: "standing side by side looking out of a big office window at a city skyline", expr: "n/a"}
+  # ---------- Backgrounds (no characters) ----------
+  - {id: bg-office-desk-window, char: none, have: 0, batch: 2, shot: "wide shot", view: "eye level", pose: "empty open office: desk with blank laptop and blank mug, bonsai, large window with city skyline", expr: "n/a"}

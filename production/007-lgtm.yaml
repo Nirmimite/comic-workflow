@@ -1,0 +1,23 @@
+# Redo of comic 007 "LGTM" (published 2026-05-13, ChatGPT art) with the local production setup.
+# Panel descriptions are read off the published comic.png (no per-panel brief exists). All screens/signs blank:
+# text goes on later in the compositor. Panels are 3:2 landscape like the original 2x2 grid (each ~768x512 of a
+# 1536x1024 page), generated at 1152x768. Leave headroom where the original has balloons.
+seeds: [1, 2, 3]
+size: [1152, 768]
+panels:
+  - id: 007-p1-panda-panics
+    chars: [panda]
+    text: "Medium shot, three-quarter view facing right. Dev Panda seated at a cluttered desk in front of two large blank monitors, sweating and panicked, one paw clutching the side of his head, spectacles on, a blank mug on the desk, city window behind; empty space in the upper left."
+  - id: 007-p2-dragon-disposable
+    chars: [dragon]
+    text: "Medium shot, three-quarter view facing left. Vibe Dragon leaning back calmly in an office chair, eyes closed, holding a blank steaming mug in one clawed hand and raising one clawed finger of the other hand, a stack of plain books and a potted plant beside him, city window behind; empty space on the left."
+    refs: [dragon-007-p2-relaxed-3q, dragon-004-p2-sipping-profile]
+  - id: 007-p3-duo-new-paradigm
+    chars: [panda, dragon]
+    text: "Medium wide shot. Dev Panda on the LEFT seated at a blank laptop, turned toward Dragon with one open paw raised in disbelief, spectacles on; Vibe Dragon on the RIGHT seated, calmly raising one clawed finger while explaining; a blank whiteboard on the wall behind them; empty space along the top."
+    bbox:
+      - {id: panda, bbox: [380, 20, 1000, 470], desc: "Dev Panda seated at a laptop, open paw raised, disbelief, spectacles on, dark hoodie"}
+      - {id: dragon, bbox: [300, 520, 1000, 900], desc: "Vibe Dragon seated, one clawed finger raised, calm, wingless, no clothing"}
+  - id: 007-p4-panda-lgtm
+    chars: [panda]
+    text: "Medium shot, three-quarter view facing right. Dev Panda seated at a desk with a blank laptop, smiling and giving a thumbs up, spectacles on, a large blank monitor behind the laptop and a blank mug on the desk; empty space on the right half of the panel."

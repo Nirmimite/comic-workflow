@@ -1,0 +1,24 @@
+{
+  "n": 81,
+  "parse_ok": 1.0,
+  "s_per_image_med": 3.24,
+  "peak_gb": 4.03,
+  "agree_with_cloud": {
+    "n_panda": 1.0,
+    "n_dragon": 0.988,
+    "eye_patches": 0.66,
+    "spectacles": 0.82,
+    "dragon_wings": 0.974,
+    "dragon_tails": 0.658,
+    "view_coarse": 0.815
+  },
+  "false_alarm_rate_published": 0.32,
+  "catch_rate_cloud_flagged": 0.56,
+  "flag_rate_cloud_clean": 0.44,
+  "human_rejected_caught": "3/6",
+  "locate_found_both": 1.0,
+  "locate_left_right_ok": 0.95,
+  "locate_n": 20,
+  "model": "mlx-community/Qwen3-VL-4B-Instruct-4bit",
+  "load_s": 1.4
+}

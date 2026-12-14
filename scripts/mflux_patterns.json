@@ -1,0 +1,72 @@
+{
+ "black-forest-labs/FLUX.2-klein-4B": [
+  "added_tokens.json",
+  "chat_template.jinja",
+  "config.json",
+  "model.safetensors",
+  "text_encoder/*.json",
+  "text_encoder/*.safetensors",
+  "tokenizer/**",
+  "transformer/*.json",
+  "transformer/*.safetensors",
+  "vae/*.json",
+  "vae/*.safetensors"
+ ],
+ "black-forest-labs/flux-3-image-klein": [
+  "text_encoder/*.json",
+  "text_encoder/*.safetensors",
+  "text_encoder/chat_template.jinja",
+  "text_encoder/merges.txt",
+  "transformer/*.json",
+  "transformer/*.safetensors",
+  "vae/*.json",
+  "vae/*.safetensors"
+ ],
+ "Qwen/Qwen-Image-2.1": [
+  "text_encoder/*.json",
+  "text_encoder/*.safetensors",
+  "transformer/*.json",
+  "transformer/*.safetensors",
+  "vae/*.json",
+  "vae/*.safetensors"
+ ],
+ "black-forest-labs/FLUX.2-klein-9B": [
+  "added_tokens.json",
+  "chat_template.jinja",
+  "config.json",
+  "model.safetensors",
+  "text_encoder/*.json",
+  "text_encoder/*.safetensors",
+  "tokenizer/**",
+  "transformer/*.json",
+  "transformer/*.safetensors",
+  "vae/*.json",
+  "vae/*.safetensors"
+ ],
+ "black-forest-labs/FLUX.2-klein-base-4B": [
+  "added_tokens.json",
+  "chat_template.jinja",
+  "config.json",
+  "model.safetensors",
+  "text_encoder/*.json",
+  "text_encoder/*.safetensors",
+  "tokenizer/**",
+  "transformer/*.json",
+  "transformer/*.safetensors",
+  "vae/*.json",
+  "vae/*.safetensors"
+ ],
+ "black-forest-labs/flux-3-image-klein-base": [
+  "text_encoder/*.json",
+  "text_encoder/*.safetensors",
+  "text_encoder/chat_template.jinja",
+  "text_encoder/merges.txt",
+  "transformer/*.json",
+  "transformer/*.safetensors",
+  "vae/*.json",
+  "vae/*.safetensors"
+ ],
+ "OpenMOSS-Team/MOSS-Image-Base": [
+  "*"
+ ]
+}

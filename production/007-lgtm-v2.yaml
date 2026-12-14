@@ -1,0 +1,11 @@
+# 007 redo v2: panels 1 and 4 regenerated so their screens face the viewer (gap 2: the screen text carries the joke
+# and is drawn later by scripts/letter_page.py). Layout follows the published page. Local: FLUX.2 4B + A5 LoRA + refs.
+seeds: [1, 2, 3, 4]
+size: [1152, 768]
+panels:
+  - id: 007v2-p1-panda-panics
+    chars: [panda]
+    text: "Medium shot, three-quarter view facing right. Dev Panda seated on the left side of a cluttered desk, sweating and panicked, one paw clutching the side of his head, spectacles on; two large computer monitors stand side by side on the right half of the desk, facing the viewer, plain dark blank screens; a blank mug and a keyboard on the desk; plain wall in the upper left."
+  - id: 007v2-p4-panda-lgtm
+    chars: [panda]
+    text: "Medium shot, three-quarter view facing right. Dev Panda seated on the left side of a desk with a blank laptop, smiling and giving a thumbs up, spectacles on; one large desktop monitor in the middle of the desk facing the viewer with a plain dark blank screen; a blank mug on the desk; the right third of the panel is a plain wall."

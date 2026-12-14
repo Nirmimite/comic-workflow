@@ -1,0 +1,24 @@
+data/incoming/
+data/crops/
+data/train/
+runs/*/
+!runs/index.jsonl
+*.safetensors
+.DS_Store
+# keep the repo code + notes only; images/datasets/models live in private HF repos
+data/crops/
+data/crops_clean/
+data/refs/facing/
+gallery/
+notes/figures/*.png
+notes/figures/*.gif
+notes/figures/*.mp4
+notes/figures/*.jpg
+runs/
+train/loras/
+train/**/*.safetensors
+*.pyc
+__pycache__/
+train/data-*/
+train/out-*/
+data/*.jsonl.bak
