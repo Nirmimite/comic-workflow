@@ -1,0 +1,4 @@
+{"image": "runs/loop-trial4/panda-p1/r1-3-s101.png", "status": "ambiguous", "why": "byte-identical to trial-3 r1-3-s101, which I labelled bad ('no visible turn'); start already 3/4 right, turn is slight", "labeller": "claude-visual (contact sheets, 330px)", "date": "2026-12-15"}
+{"image": "runs/loop-trial4/panda-p1/r1-3-s102.png", "status": "ambiguous", "why": "byte-identical to trial-3 r1-3-s102, labelled bad there; slight turn", "labeller": "claude-visual (contact sheets, 330px)", "date": "2026-12-15"}
+{"image": "runs/loop-trial4/panda-p1/r2-3-s201.png", "status": "ambiguous", "why": "same slight turn as r1 candidates (start already 3/4 right)", "labeller": "claude-visual (contact sheets, 330px)", "date": "2026-12-15"}
+{"image": "runs/loop-trial4/panda-p1/r2-3-s202.png", "status": "ambiguous", "why": "same slight turn as r1 candidates (start already 3/4 right)", "labeller": "claude-visual (contact sheets, 330px)", "date": "2026-12-15"}

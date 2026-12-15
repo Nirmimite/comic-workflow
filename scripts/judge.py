@@ -117,6 +117,14 @@ class Judge:
         b = [max(0.0, min(1.0, v / sc)) for v in b]
         return b if b[2] > b[0] and b[3] > b[1] else None
 
+    def count(self, image, name: str):
+        """How many <name> are in the picture (int), or None if the answer is not a number."""
+        import re as _re
+        txt, st = self.ask(image, f"How many {name}s are in this picture? Count carefully. Answer with a number only.",
+                           max_tokens=6)
+        m = _re.search(r"\d+", txt)
+        return int(m.group()) if m else None
+
     def compare(self, before, after, question: str):
         """Two-image yes/no (image 1 = before, image 2 = after)."""
         from mlx_vlm import generate

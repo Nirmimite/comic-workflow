@@ -173,6 +173,60 @@ class Tools:
         out.with_suffix(".prompt.txt").write_text(prompt)
         return round(time.time() - t, 2)
 
+    def remove_paste(self, src: Path, who: str, boxes: dict, scale: float, dx: float, seed: int, out: Path):
+        """Two-shot move/resize, plan-loop-fixes-2.md 1a (agreed with Codex 2026-12-15): (1) a removal edit draws a
+        coherent background where the character was (removal is our most reliable edit), restored to the old box;
+        (2) the original character cut is pasted, feathered, at the new place on that plate; (3) a seam-blend edit is
+        restored to a band around the pasted rectangle only. The flat hole the old method gave the editor to invent
+        frame stubs / laptops in is gone, and the blend cannot touch the rest of the panel."""
+        from PIL import ImageFilter
+        im = Image.open(src).convert("RGB")
+        W, H = im.size
+        b = boxes[who]["box"]
+        m = 0.015
+        x0, y0, x1, y1 = (max(0, int((b[0] - m) * W)), max(0, int((b[1] - m) * H)),
+                          min(W, int((b[2] + m) * W)), min(H, int((b[3] + m) * H)))
+        cut = im.crop((x0, y0, x1, y1))
+        plate = out.with_name(out.stem + "__plate.png")
+        t = time.time()
+        others = [o for o in boxes if o != who]
+        keep = (f" Keep {' and '.join(NAME[o] for o in others)} exactly unchanged." if others else "")
+        self.edit(src, f"Remove {NAME[who]} from this panel completely and draw the background that was behind it "
+                       f"(wall, whiteboard, window, desk) continuing the existing lines.{keep} Keep everything else "
+                       "unchanged. Same monochrome graphite pencil and ink style. No text, no speech bubbles.",
+                  seed, plate, tone_ref=src)
+        hole = (max(0, b[0] - .03), max(0, b[1] - .03), min(1, b[2] + .03), min(1, b[3] + .03))
+        restore(src, plate, [hole])
+        canvas = Image.open(plate).convert("RGB")
+        for o in others:  # the other character must not be touched by the removal (overlapping boxes)
+            ob = boxes[o]["box"]
+            ox0, oy0, ox1, oy1 = int(ob[0] * W), int(ob[1] * H), int(ob[2] * W), int(ob[3] * H)
+            ix0, iy0, ix1, iy1 = max(x0, ox0), max(y0, oy0), min(x1, ox1), min(y1, oy1)
+            if ix1 > ix0 and iy1 > iy0:
+                canvas.paste(im.crop((ix0, iy0, ix1, iy1)), (ix0, iy0))
+        nw, nh = int(cut.width * scale), int(cut.height * scale)
+        cut = cut.resize((nw, nh), Image.LANCZOS)
+        cx = (x0 + x1) / 2 + dx * W
+        px, py = int(cx - nw / 2), y1 - nh
+        f = max(6, int(min(nw, nh) * 0.06))
+        mask = Image.new("L", (nw, nh), 0)
+        ImageDraw.Draw(mask).rectangle((f, f, nw - 1 - f, nh - 1), fill=255)
+        canvas.paste(cut, (px, py), mask.filter(ImageFilter.GaussianBlur(f / 2)))
+        pp = out.with_name(out.stem + "__comp.png")
+        canvas.save(pp)
+        self.edit(pp, "Clean up this pencil comic panel: blend any visible seams and cut edges around the character "
+                      "into the surrounding background so it looks like one seamless drawing. Keep both characters, "
+                      "their size, position, pose and face exactly unchanged. Do not add objects. Same monochrome "
+                      "graphite pencil and ink style. No text, no speech bubbles.", seed, out, tone_ref=src)
+        bw = 0.04  # the blend may only change a band around the pasted rectangle
+        paste = (max(0, px / W - bw), max(0, py / H - bw), min(1, (px + nw) / W + bw), min(1, (py + nh) / H + bw))
+        restore(pp, out, [paste])
+        mg = 0.05
+        self.seam_region[str(out)] = (max(0, min(x0, px) / W - mg), max(0, min(y0, py) / H - mg),
+                                      min(1, max(x1, px + nw) / W + mg), min(1, max(y1, py + nh) / H + mg))
+        self.tone_log.setdefault(str(out), {})["method"] = "remove-paste"
+        return round(time.time() - t, 2)
+
     def crop_turn(self, src: Path, who: str, boxes: dict, side: str, seed: int, out: Path, rnd: int, instr: str):
         """Turn one character by editing only its own region (4B + A5 edit on the crop + direction-matched profile
         ref), then paste back with a feathered mask. Layout, the other character and the props stay untouched.
@@ -303,6 +357,12 @@ class Tools:
                                                   "itself, is any background line in image 2 (whiteboard or frame "
                                                   "edge, skyline, desk edge, laptop) broken, duplicated, or ending "
                                                   "abruptly where it did not in image 1?")["answer"]
+        if composite and self.seam_region.get(str(cand)):  # 1b (Codex 2026-12-15): full-panel counts of the objects
+            reg = self.seam_region[str(cand)]                 # near the moved character; fail closed if unparsable
+            near = [o for o in objs if (ob := self.obj_box.get((str(start), o)))
+                    and ob[0] < reg[2] and ob[2] > reg[0] and ob[1] < reg[3] and ob[3] > reg[1]]
+            out["counts"] = {o: (self.judge.count(start, o), self.judge.count(cand, o)) for o in near}
+            out["count_changed"] = [o for o, (a, b) in out["counts"].items() if a is None or b is None or a != b]
         if turn and pose and box:  # specific: is the described gesture still there (2c/3: thumbs-up lost, missed)
             r = self.judge.yesno(crop_to(cand, box, 0.04), f"Look at the character's hands. Is it doing this: {pose}?")
             out["gesture_kept"] = r["answer"]
@@ -389,7 +449,8 @@ def restore(src: Path, cand: Path, regions, feather=0.015):
     Image.composite(b, a, m.filter(ImageFilter.GaussianBlur(feather * max(W, H)))).save(cand)
 
 
-def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, chars, instr: str, do_restore=False):
+def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, chars, instr: str, do_restore=False,
+               move_method="blend"):
     """Make one candidate per seed for this step; returns [(path, seconds)]."""
     who = step.get("who")
     res = []
@@ -400,7 +461,8 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
         if step["kind"] in ("scale", "zoom", "move") and duo and who in src_boxes:
             f = step.get("factor", 1.0) if step["kind"] != "scale" else step["factor"] ** (1 + 0.15 * (rnd - 1))
             dx = 0.0 if step["kind"] != "move" else (-0.08 if step["side"] == "left" else 0.08) * (1 + 0.5 * (rnd - 1))
-            dt = T.composite(src, who, src_boxes, f if step["kind"] != "move" else 1.0, dx, sd, p)
+            comp = T.remove_paste if move_method == "remove-paste" else T.composite
+            dt = comp(src, who, src_boxes, f if step["kind"] != "move" else 1.0, dx, sd, p)
         elif step["kind"] == "scale":
             src_box = src_boxes.get(who, {}).get("box")
             cx = ((src_box[0] + src_box[2]) / 2) if src_box else 0.5
@@ -520,6 +582,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--restore", action="store_true",
                     help="paste the start image back outside the instruction's region (composites, expression edits)")
+    ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste"],
+                    help="two-shot move/resize: cut+flat fill+panel blend (trial 4) or removal plate + paste + band blend")
     ap.add_argument("--independent", action="store_true",
                     help="every instruction starts from --start (pass-rate evaluation) instead of chaining")
     a = ap.parse_args()
@@ -547,11 +611,16 @@ def main():
             q = f"Is {NAME[step['who']]} facing toward the {step['side']} side of the image (the viewer's {step['side']})?"
             pre = T.judge.yesno(cur, q)["answer"]  # logged only: judge left/right on the start is unreliable (smoke 4)
             log.write(json.dumps({"event": "face_precheck", "step": si, "start_already": pre}) + "\n")
+        elif step["kind"] == "edit":  # logged hint only (Codex 2026-12-15): "already sleepy" starts give no-op edits;
+            pre = T.judge.yesno(cur, f"Does this image satisfy this request: \"{instr}\"?")["answer"]  # the
+            log.write(json.dumps({"event": "edit_precheck", "step": si, "start_already": pre}) + "\n")  # visible-
+            # change compare in check() is what rejects them (fixes-2 calibration: 43/43 on non-collateral edits)
         for rnd in range(1, a.rounds + 1):
             src_boxes, _ = T.boxes(cur)
             seeds = [100 * rnd + k for k in range(1, a.candidates + 1)]
             scored = []
-            for p, gen_s in candidates(T, step, cur, seeds, rnd, out, a.chars, instr, a.restore):
+            for p, gen_s in candidates(T, step, cur, seeds, rnd, out, a.chars, instr, a.restore,
+                                          a.move_method):
                 n += 1
                 ok, info = check(T, step, src_boxes, p, instr, cur)
                 fl, fl_s = T.flags(p, a.chars)
@@ -570,8 +639,11 @@ def main():
                 if step["kind"] == "zoom":
                     g["lost_objects"] = []  # a zoom crops things out by design (trial 3: books/desk false rejects)
                 guard_fail = (g["other_change"] or bool(g["lost_objects"]) or g.get("seam", False) or g.get("bg_broken", False)
+                              or bool(g.get("count_changed"))
                               or g.get("pose_lost", False) or g.get("gesture_kept") is False)
-                id_limit = 0.08 if step["kind"] == "face" else 0.05  # a turned head embeds a bit differently
+                # a turned head embeds differently: human-good turns ranged 0.007-0.139 (trials 3-4); bad turns were
+                # caught by other guards, never by identity alone (fixes-2 calibration, Codex agreed)
+                id_limit = 0.15 if step["kind"] == "face" else 0.05
                 passed = ok and not new_flags and id_drop <= id_limit and not guard_fail
                 rec = {"event": "candidate", "step": si, "instruction": instr, "action": step, "round": rnd,
                        "image": str(p), "gen_s": gen_s, "check_ok": ok, "new_flags": new_flags, "flags_s": fl_s,
