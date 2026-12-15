@@ -847,3 +847,10 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   judge.object_box(X) for the restore region and exempts inventory objects overlapping it (IoU > 0.3) from
   lost_objects; give_up logs already_satisfied only when the start pre-check said yes AND no candidate showed a
   visible change. Validation queued: scripts/queue_val_2b.sh (4 no-op instructions + mug/monitor + controls).
+- **fixes-2b validation** (runs/val-2b, labels notes/figures/val-2b-human.jsonl; Codex verified counts + 8B judge in
+  notes/codex-review-val-2b.md): no-op instructions (start already shows it: sleepy, close eyes, worried, smile) 10
+  candidates, all unchanged by eye, judge passed 7 → every no-op instruction still ends "accepted"; head-crop
+  visible-change rejected 3/10 and caused 0 false rejects on 18 controls (17 good, all passed). No-op detection stays
+  OPEN (8B judge limit); the start pre-check said "already satisfied" for all 4 no-ops but also for mug removal / frown
+  here and several real edits in trial 5 → logged only. "remove the mug" fixed by the object_box fallback (2/2 good,
+  trial 5: 0/4). "remove the monitor" 0/4 (editor smears one of two monitors).

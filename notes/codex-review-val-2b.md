@@ -1,0 +1,7 @@
+**Agree with the main conclusions, with one qualification:**
+
+- The 10 no-op labels are all human-bad. The 8B judge passed 7 and rejected 3, so no-op detection remains an open limitation. The 18 controls comprise 17 good and 1 bad; all 17 good controls passed, with no good control rejected. The labels and image notes support these counts.
+- `runs/val-2b.log` identifies the judge as `mlx-community/Qwen3-VL-8B-Instruct-4bit`, matching `LOOP_JUDGE`. The 34 candidate rows in the four `loop.jsonl` files agree with the human-label file.
+- The precheck looks too noisy to gate on. Trial 5 logs show `start_already: true` for the mug removal and several expression edits, including angry and surprised; the current `val-2b` JSONL files don’t include precheck events, so I can’t independently verify the specific four no-op precheck results from those files.
+- Mug removal: **2/2 good and passed** here, versus trial 5’s **0/4 accepted**. “Fixed” is fair for this example, though the evidence is only two candidates. Monitor removal: **0/4 good** here; labels describe smearing or partial erasure, consistent with an editor limitation.
+- One wording wrinkle: the human-label field `visible_change` is true for several no-op candidates despite the note saying no meaningful requested change. The 3/10 rejection count is clear from `judge_pass`; avoid treating that field as equivalent to successful instruction fulfillment.
