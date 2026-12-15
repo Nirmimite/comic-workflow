@@ -794,3 +794,31 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   notes/codex-review-trial4.md.
 - Open: two-shot moves (needs a better local method than cut/paste + whole-panel blend, or human review);
   no-op detection; turn check too strict; expressions the editor can't do (sweat removal).
+
+## 2026-12-15 (later) — fixes-2: turns, no-op edits, two-shot moves (plan + Codex review first)
+- Plan: notes/plan-loop-fixes-2.md; Codex review: notes/codex-review-loop-fixes-2.md (agree on all three, with
+  changes: calibrate before gating, "already satisfied" is a logged hint not a stop, don't require both-orders
+  agreement unless it helps, keep the move review gate). Difference-matte idea reviewed separately
+  (notes/codex-review-diff-matte.md: treat the matte as a proposal, watch props, fail closed).
+- **Turns** (scripts/turn_calibrate.py, judge only, 28 labelled candidates of trials 3+4): no variant beat the current
+  check (full-panel "facing" yes/no AND "turned more" compare): crop yes/no, crop compare, both orders, ORs all
+  ≤ 16/28. other_change asked on a context crop never fired (missed the ghost plant) → kept full-panel.
+  4 of the 5 "false rejects" were panda-p1 turns where the start already faces 3/4 right; two of them are
+  byte-identical to trial-3 images I had labelled bad → my labels are inconsistent there; marked ambiguous in
+  notes/figures/loop-label-audit.jsonl (22/24 duplicate images labelled consistently).
+  Only change: turn identity limit 0.08 → 0.15 (good turns 0.007–0.139; bad turns were all caught by other guards).
+- **No-op edits**: in-region pixel change (scripts/noop_metric.py: |ΔL| minus median, Sobel edges, inside the
+  restored region) does NOT separate no-ops from small real edits (sleepy no-ops 0.71/1.13 vs "angry" 0.72, closed
+  eyes 0.83). Judge variants on head crops (scripts/edit_calibrate.py, 56 expression edits): the current check
+  (yes/no AND two-image "is that change clearly visible") is best, 43/43 on non-collateral cases; it rejects both
+  trial-4 sleepy no-ops. Judge is deterministic (scripts/judge_repeat.py: 16/16 identical answers, two loads), yet
+  smoke 6 logged visible_change=yes on the byte-identical sleepy images — most likely the check then saw the
+  pre-restore image (unverified). Added a logged edit pre-check ("start already satisfies?"), not a gate.
+- **Two-shot moves** (notes/figures/move-exp.md, 3 instructions × 4 seeds, close-up labels): blend 4/12 good;
+  remove-then-paste 0/12 (rectangle carries the laptop while the plate keeps it → doubled laptop; re-pasting the
+  other character's box brought back the dragon's old arm); difference matte v1 0/12 (white face on white wall,
+  ghost laptop, chair left behind; removing the dragon makes the editor substitute a panda / t-shirt dragon);
+  v2 carrying the character's chair + laptop 0/12 (desk slice carried → stepped desk; ear clipped). The judge
+  passed 23 bad move candidates across methods. Decision: keep blend + human-review gate for two-shot moves.
+  Count guard kept, limited to countable props (caught 1 doubled laptop + 1 lost chair, missed 4 doubled laptops).
+- Trial 5 running: the trial-4 set + 9 new held-out-2 instructions (scripts/queue_loop_trial5.sh), move=blend.
