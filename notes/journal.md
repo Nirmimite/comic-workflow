@@ -800,14 +800,14 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   changes: calibrate before gating, "already satisfied" is a logged hint not a stop, don't require both-orders
   agreement unless it helps, keep the move review gate). Difference-matte idea reviewed separately
   (notes/codex-review-diff-matte.md: treat the matte as a proposal, watch props, fail closed).
-- **Turns** (scripts/turn_calibrate.py, judge only, 28 labelled candidates of trials 3+4): no variant beat the current
+- ~~SUPERSEDED (calibration ran on the 4B judge, see the correction below)~~ **Turns** (scripts/turn_calibrate.py, judge only, 28 labelled candidates of trials 3+4): no variant beat the current
   check (full-panel "facing" yes/no AND "turned more" compare): crop yes/no, crop compare, both orders, ORs all
   ≤ 16/28. other_change asked on a context crop never fired (missed the ghost plant) → kept full-panel.
   4 of the 5 "false rejects" were panda-p1 turns where the start already faces 3/4 right; two of them are
   byte-identical to trial-3 images I had labelled bad → my labels are inconsistent there; marked ambiguous in
   notes/figures/loop-label-audit.jsonl (22/24 duplicate images labelled consistently).
   Only change: turn identity limit 0.08 → 0.15 (good turns 0.007–0.139; bad turns were all caught by other guards).
-- **No-op edits**: in-region pixel change (scripts/noop_metric.py: |ΔL| minus median, Sobel edges, inside the
+- ~~SUPERSEDED (calibration ran on the 4B judge, see the correction below)~~ **No-op edits**: in-region pixel change (scripts/noop_metric.py: |ΔL| minus median, Sobel edges, inside the
   restored region) does NOT separate no-ops from small real edits (sleepy no-ops 0.71/1.13 vs "angry" 0.72, closed
   eyes 0.83). Judge variants on head crops (scripts/edit_calibrate.py, 56 expression edits): the current check
   (yes/no AND two-image "is that change clearly visible") is best, 43/43 on non-collateral cases; it rejects both
@@ -822,3 +822,28 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   passed 23 bad move candidates across methods. Decision: keep blend + human-review gate for two-shot moves.
   Count guard kept, limited to countable props (caught 1 doubled laptop + 1 lost chair, missed 4 doubled laptops).
 - Trial 5 running: the trial-4 set + 9 new held-out-2 instructions (scripts/queue_loop_trial5.sh), move=blend.
+
+## 2026-12-15 (later) — correction: the calibrations used the wrong judge; trial 5; fixes-2b
+- **Mistake:** the calibration scripts called `Judge()`, whose default in scripts/judge.py was Qwen3-VL-**4B**; the loop
+  uses **8B**. Every conclusion in the entry above about turns, no-op edits and "judge context dependence" came from the
+  wrong model (4B outputs archived in runs/calib-4b/). Fixed at the root: `Judge` has no default model any more; the
+  loop and calibrations share `judge.LOOP_JUDGE`; calibration logs print the model id. Codex reviewed the scripts and
+  conclusions (notes/review-request-fixes-2b.md → notes/codex-review-fixes-2b.md) and the code diff
+  (notes/codex-review-fixes-2b-code.md). Rule for later: check that model/config in an offline calibration equals the
+  loop's before reading results.
+- **8B results:** deterministic (same inputs → same answers, two loads, any call order); the sleepy no-op gets
+  visible-change = yes on full panels in isolation too (the smoke-6 "mystery" was the model mismatch).
+  Turns: the direction check has 0 false rejects on 22 non-ambiguous candidates; loop false rejects come from
+  other_change (dragon-p2) and the identity limit (raised to 0.15). Expression edits: visible-change on HEAD crops +
+  full yes/no = 43/43 on non-collateral cases and rejects both sleepy no-ops (only 2 no-op examples → validating).
+- **Trial 5** (blend moves, all fixes-2 changes; labels notes/figures/loop-trial5-human.jsonl, 112 candidates, 80 by
+  byte-identical carry-over from trial 3/4 labels; metrics notes/figures/loop-trial5-metrics.md): tuned 26/29,
+  held-out-1 13/14, held-out-2 6/9; candidate precision 0.91, recall 0.90. Not a clean before/after vs trial 4
+  (Codex): it adds held-out-2 and the review gate and changes guards. Failures: sleepy no-op accepted (8B full-panel
+  compare), "remove the mug" 0/4 (inventory says "cup"), "remove the monitor" 0/4 (two monitors, smeared), two-shot
+  moves (held for review, both bad), dragon-p2 turn (other_change), sweat removal. Label audit: panda-p1 turns
+  marked ambiguous (my trial-3 and trial-4 labels disagreed on byte-identical images).
+- **fixes-2b code** (Codex-reviewed): head-crop visible-change for expression edits; "remove the X" falls back to
+  judge.object_box(X) for the restore region and exempts inventory objects overlapping it (IoU > 0.3) from
+  lost_objects; give_up logs already_satisfied only when the start pre-check said yes AND no candidate showed a
+  visible change. Validation queued: scripts/queue_val_2b.sh (4 no-op instructions + mug/monitor + controls).
