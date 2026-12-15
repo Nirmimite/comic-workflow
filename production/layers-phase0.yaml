@@ -1,0 +1,21 @@
+# Layered panels Phase 0 (notes/plan-layered-panels.md): characters alone for matting. Production single route
+# (4B + A5 + refs), refs = P3 crops so identity matches the panel to be rebuilt in Phase 1.
+seeds: [1, 2, 3, 4]
+size: [1024, 1024]
+panels:
+  - id: l0-panda-paper
+    chars: [panda]
+    refs: [p3-panda]
+    text: "Medium shot, three-quarter view facing right. Seated on an office chair, typing on an open laptop, one paw raised, worried. Isolated alone on plain empty white paper, no background, no floor, no wall, no scenery"
+  - id: l0-dragon-paper
+    chars: [dragon]
+    refs: [p3-dragon]
+    text: "Medium shot, three-quarter view facing left. Seated on an office chair, one clawed finger raised, explaining calmly. Isolated alone on plain empty white paper, no background, no floor, no wall, no scenery"
+  - id: l0-panda-grey
+    chars: [panda]
+    refs: [p3-panda]
+    text: "Medium shot, three-quarter view facing right. Seated on an office chair, typing on an open laptop, one paw raised, worried. Isolated alone on a flat solid mid-grey background, no floor, no wall, no scenery"
+  - id: l0-dragon-grey
+    chars: [dragon]
+    refs: [p3-dragon]
+    text: "Medium shot, three-quarter view facing left. Seated on an office chair, one clawed finger raised, explaining calmly. Isolated alone on a flat solid mid-grey background, no floor, no wall, no scenery"
