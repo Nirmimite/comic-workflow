@@ -66,6 +66,7 @@ class Tools:
         self.pose_cache = {}
         self.seam_region = {}
         self.obj_box = {}
+        self.target_box = {}  # candidate -> box of the object a "remove" instruction targets
 
     def generator(self, kind="edit4b"):
         """One image model in memory at a time: 'edit4b' (FLUX.2 klein 4B + A5, edit) or 'flux3' (FLUX 3 Klein)."""
@@ -375,7 +376,9 @@ class Tools:
                                             "was any other object added, removed or clearly changed in image 2?")
         out["other_change"] = r["answer"]
         low = instr.lower()
-        out["lost_objects"] = [o for o in objs if not mentioned(o, low)
+        tb = self.target_box.get(str(cand))  # the removed object under another name ("cup" for "mug") may go
+        same = lambda o: bool(tb and (ob := self.obj_box.get((str(start), o))) and iou(ob, tb) > 0.3)  # noqa: E731
+        out["lost_objects"] = [o for o in objs if not mentioned(o, low) and not same(o)
                                and not self.judge.yesno(cand, f"Is there a {o} in this picture?")["answer"]
                                and not (self.obj_box.get((str(start), o)) and self.judge.yesno(
                                    crop_to(cand, self.obj_box[(str(start), o)], 0.03),
@@ -502,6 +505,11 @@ def tone_to(img, ref):
     return (img if abs(best - 1.0) < 1e-6 else curve(img, best)), info
 
 
+def iou(a, b):
+    ix = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return ix / max(area(a) + area(b) - ix, 1e-9)
+
+
 def area(b):
     return (b[2] - b[0]) * (b[3] - b[1])
 
@@ -573,8 +581,14 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
                     reg = [(max(0, b[0] - .04), max(0, b[1] - max(.25, h) - .04), min(1, b[2] + .04), min(1, b[3] + .04))]
             elif step["kind"] == "edit" and re.search(r"\b(remove|delete|take away)\b", instr.lower()):
                 ob = [b for (img, o), b in T.obj_box.items() if img == str(src) and mentioned(o, instr.lower())]
+                if not ob and (m := re.search(r"\b(?:remove|delete|take away)\s+(?:the\s+|a\s+|an\s+)?([a-z ]+?)"
+                                              r"(?:\s+(?:from|on|in|off)\b.*)?\s*$", instr.lower())):
+                    tb = T.judge.object_box(src, m.group(1))  # trial 5: inventory called the mug a "cup"
+                    if tb:
+                        ob = [tb]
                 if ob:  # only the removed object's area may change (trial 3: laptop removal took the monitor)
                     b = ob[0]
+                    T.target_box[str(p)] = b
                     reg = [(max(0, b[0] - .04), max(0, b[1] - .04), min(1, b[2] + .04), min(1, b[3] + .04))]
             elif step["kind"] == "edit" and who in src_boxes and any(w in instr.lower() for w in EXPR):
                 # head box (smoke 4: the whole-body box let the editor erase the whiteboard behind the panda)
@@ -622,9 +636,14 @@ def check(T: Tools, step: dict, src_boxes: dict, cand: Path, instr: str, start: 
         q = f"Does this image satisfy this request: \"{instr}\"?"
     r = T.judge.yesno(cand, q)
     if step["kind"] == "edit" and start is not None:  # trial 4: "look sleepy" passed on an already-sleepy dragon
-        c = T.judge.compare(start, cand, f"Image 2 is an edited version of image 1. The request was: \"{instr}\". "
-                                         "Is that change clearly visible when you compare image 2 with image 1?")
+        a, b2 = start, cand
+        hb = (src_boxes.get(who) or {}).get("head") if who else None
+        if hb and any(w in instr.lower() for w in EXPR):  # fixes-2b (8B calibration, Codex agreed): ask on head crops;
+            a, b2 = crop_to(start, hb, 0.06), crop_to(cand, hb, 0.06)  # full panels said yes to the sleepy no-op
+        c = T.judge.compare(a, b2, f"Image 2 is an edited version of image 1. The request was: \"{instr}\". "
+                                   "Is that change clearly visible when you compare image 2 with image 1?")
         return r["answer"] and c["answer"], {**info, "question": q, "judge_raw": r["raw"], "visible_change": c["answer"],
+                                             "visible_on": "head" if a is not start else "panel",
                                              "yesno_s": r["s"]}
     if step["kind"] == "face" and start is not None:  # trial 3: a no-op "turn" passed when the start already said yes
         c = T.judge.compare(start, cand, f"Compared with image 1, is {NAME[who]} in image 2 clearly turned more toward "
@@ -655,7 +674,8 @@ def main():
     ap.add_argument("--chars", action="append", required=True, choices=["panda", "dragon"])
     ap.add_argument("--candidates", type=int, default=3)
     ap.add_argument("--rounds", type=int, default=3)
-    ap.add_argument("--judge", default="mlx-community/Qwen3-VL-8B-Instruct-4bit")  # 8B: catches over-edits/seams
+    from judge import LOOP_JUDGE
+    ap.add_argument("--judge", default=LOOP_JUDGE)  # 8B: catches over-edits/seams
     ap.add_argument("--out", required=True)
     ap.add_argument("--restore", action="store_true",
                     help="paste the start image back outside the instruction's region (composites, expression edits)")
@@ -684,14 +704,16 @@ def main():
         step = {**parse(instr, a.chars), "i": si}
         print(f"[loop] step {si}: '{instr}' -> {step}", flush=True)
         done = False
+        pre = None
         if step["kind"] == "face":
             q = f"Is {NAME[step['who']]} facing toward the {step['side']} side of the image (the viewer's {step['side']})?"
             pre = T.judge.yesno(cur, q)["answer"]  # logged only: judge left/right on the start is unreliable (smoke 4)
             log.write(json.dumps({"event": "face_precheck", "step": si, "start_already": pre}) + "\n")
         elif step["kind"] == "edit":  # logged hint only (Codex 2026-12-15): "already sleepy" starts give no-op edits;
             pre = T.judge.yesno(cur, f"Does this image satisfy this request: \"{instr}\"?")["answer"]  # the
-            log.write(json.dumps({"event": "edit_precheck", "step": si, "start_already": pre}) + "\n")  # visible-
-            # change compare in check() is what rejects them (fixes-2 calibration: 43/43 on non-collateral edits)
+            log.write(json.dumps({"event": "edit_precheck", "step": si, "start_already": pre}) + "\n")  # head-crop
+            # visible-change compare in check() is what rejects them (fixes-2b, 8B calibration)
+        allc = []  # every candidate of this step (for the already_satisfied report)
         for rnd in range(1, a.rounds + 1):
             src_boxes, _ = T.boxes(cur)
             seeds = [100 * rnd + k for k in range(1, a.candidates + 1)]
@@ -729,6 +751,7 @@ def main():
                 log.write(json.dumps(rec) + "\n")
                 log.flush()
                 scored.append(rec)
+                allc.append(rec)
                 print(f"[gen] image {n} step={si} round={rnd} pass={passed} check={ok} new_flags={new_flags} "
                       f"id_drop={id_drop:.3f} guards={ {k: v for k, v in g.items() if k != 'guards_s'} } image_s: {gen_s}", flush=True)
             sheet([cur] + [r["image"] for r in scored],
@@ -762,7 +785,12 @@ def main():
                 done = True
                 break
         if not done:
-            log.write(json.dumps({"event": "give_up", "step": si, "rounds": a.rounds}) + "\n")
+            log.write(json.dumps({"event": "give_up", "step": si, "rounds": a.rounds,
+                                  # reporting only (Codex: a hint, not a stop rule): the judge thought the start
+                                  # already satisfied the request and no candidate showed a visible change
+                                  "already_satisfied": bool(pre and step["kind"] == "edit" and allc and
+                                                            all(r.get("visible_change") is False for r in allc))})
+                      + "\n")  # Codex 2026-12-15: only if NO candidate showed a visible change
             print(f"[loop] step {si} not satisfied after {a.rounds} rounds; keeping previous image", flush=True)
     Image.open(cur).save(out / "final.png")
     log.write(json.dumps({"event": "final", "image": str(cur)}) + "\n")

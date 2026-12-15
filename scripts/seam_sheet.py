@@ -13,7 +13,9 @@ for r in recs:
     if r["event"] == "candidate":
         by.setdefault(r["step"], []).append(r)
 for step, rs in by.items():
-    who = rs[0]["action"]["who"]
+    who = rs[0]["action"].get("who")
+    if rs[0]["action"]["kind"] not in ("move", "scale", "zoom") or who not in st["boxes"]:
+        continue
     b0 = st["boxes"][who]
     boxes = [b0] + [r["boxes"].get(who, b0) for r in rs]
     reg = (max(0, min(b[0] for b in boxes) - .06), max(0, min(b[1] for b in boxes) - .06),

@@ -25,7 +25,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vlm_audit import SCHEMA, SYSTEM, flags_of  # noqa: E402
 
-DEFAULT = "mlx-community/Qwen3-VL-4B-Instruct-4bit"
+DEFAULT = "mlx-community/Qwen3-VL-4B-Instruct-4bit"  # CLI default only (cheap ad-hoc questions)
+# The model the edit loop uses. Calibrations must use this (2026-12-15: they silently used the 4B DEFAULT).
+LOOP_JUDGE = "mlx-community/Qwen3-VL-8B-Instruct-4bit"
 ANATOMY = ("characters", "extra character", "panda ears", "panda eye patches", "spectacles", "no hoodie", "panda no arms",
            "dragon no arms", "panda head deformed", "dragon head deformed", "dragon tails", "dragon human-like hands",
            "dragon wings", "dragon clothing", "hybrid", "extra/missing limbs", "limb on wrong", "duplicated prop",
@@ -45,7 +47,7 @@ def parse_json(txt: str):
 
 
 class Judge:
-    def __init__(self, model: str = DEFAULT):
+    def __init__(self, model: str):  # no default: every caller names its model (2026-12-15 mismatch bug)
         from mlx_vlm import load
         from mlx_vlm.utils import load_config
         t = time.time()

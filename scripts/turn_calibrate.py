@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from judge import Judge  # noqa: E402
+from judge import LOOP_JUDGE, Judge  # noqa: E402
+print(f"[calib] judge model: {LOOP_JUDGE}", flush=True)  # recorded in the log (Codex 2026-12-15)
 from iterate import NAME, crop_to  # noqa: E402
 
 LABELS = ["notes/figures/loop-trial3-human.jsonl", "notes/figures/loop-trial4-human.jsonl"]
@@ -27,7 +28,9 @@ def main():
             r = json.loads(l)
             if r["kind"] == "face":
                 H[r["image"]] = r
-    J = Judge()
+    amb = {json.loads(l)["image"] for l in open("notes/figures/loop-label-audit.jsonl")}
+    H = {k: v for k, v in H.items() if k not in amb}  # ambiguous labels (label audit)
+    J = Judge(LOOP_JUDGE)
     rows = []
     for log in sorted(set(Path(h["image"]).parent / "loop.jsonl" for h in H.values())):
         recs = [json.loads(l) for l in open(log)]

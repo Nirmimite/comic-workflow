@@ -4,11 +4,12 @@ Labelled trial-4 turn candidates; prints full vs crop answers next to the human 
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from judge import Judge  # noqa: E402
+from judge import LOOP_JUDGE, Judge  # noqa: E402
+print(f"[calib] judge model: {LOOP_JUDGE}", flush=True)  # recorded in the log (Codex 2026-12-15)
 from iterate import crop_to  # noqa: E402
 
 H = {json.loads(l)["image"]: json.loads(l) for l in open("notes/figures/loop-trial4-human.jsonl")}
-J, rows = Judge(), []
+J, rows = Judge(LOOP_JUDGE), []
 for log in sorted(Path("runs/loop-trial4").glob("*/loop.jsonl")):
     recs = [json.loads(l) for l in open(log)]
     st = next(r for r in recs if r["event"] == "start")
