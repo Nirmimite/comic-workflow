@@ -173,7 +173,8 @@ class Tools:
         out.with_suffix(".prompt.txt").write_text(prompt)
         return round(time.time() - t, 2)
 
-    def remove_paste(self, src: Path, who: str, boxes: dict, scale: float, dx: float, seed: int, out: Path):
+    def remove_paste(self, src: Path, who: str, boxes: dict, scale: float, dx: float, seed: int, out: Path,
+                     matte: bool = False):
         """Two-shot move/resize, plan-loop-fixes-2.md 1a (agreed with Codex 2026-12-15): (1) a removal edit draws a
         coherent background where the character was (removal is our most reliable edit), restored to the old box;
         (2) the original character cut is pasted, feathered, at the new place on that plate; (3) a seam-blend edit is
@@ -191,27 +192,69 @@ class Tools:
         t = time.time()
         others = [o for o in boxes if o != who]
         keep = (f" Keep {' and '.join(NAME[o] for o in others)} exactly unchanged." if others else "")
-        self.edit(src, f"Remove {NAME[who]} from this panel completely and draw the background that was behind it "
+        carried = []
+        if matte:  # move-exp v1: props the character uses (its chair, the laptop it types on) must move WITH it, or
+            # the pasted character floats chairless / the old laptop edge comes back. Props mostly inside its box.
+            for (img, o), ob in self.obj_box.items():
+                ix = max(0, min(ob[2], b[2]) - max(ob[0], b[0])) * max(0, min(ob[3], b[3]) - max(ob[1], b[1]))
+                if img == str(src) and ix > 0.5 * area(ob) and not any(u in o for u in UNCOUNTABLE):
+                    carried.append(o)
+        what = NAME[who] + "".join(f", its {o}" for o in carried)
+        if carried:  # cut and hole cover the character plus the props it carries
+            cb = [self.obj_box[(str(src), o)] for o in carried]
+            b = (min([b[0]] + [c[0] for c in cb]), min([b[1]] + [c[1] for c in cb]),
+                 max([b[2]] + [c[2] for c in cb]), max([b[3]] + [c[3] for c in cb]))
+            x0, y0, x1, y1 = (max(0, int((b[0] - m) * W)), max(0, int((b[1] - m) * H)),
+                              min(W, int((b[2] + m) * W)), min(H, int((b[3] + m) * H)))
+            cut = im.crop((x0, y0, x1, y1))
+        self.edit(src, f"Remove {what} from this panel completely and draw the background that was behind it "
                        f"(wall, whiteboard, window, desk) continuing the existing lines.{keep} Keep everything else "
                        "unchanged. Same monochrome graphite pencil and ink style. No text, no speech bubbles.",
                   seed, plate, tone_ref=src)
         hole = (max(0, b[0] - .03), max(0, b[1] - .03), min(1, b[2] + .03), min(1, b[3] + .03))
         restore(src, plate, [hole])
         canvas = Image.open(plate).convert("RGB")
+        alpha = None
+        if matte:
+            cbx = boxes[who]["box"]
+            alpha = diff_matte(im.crop((x0, y0, x1, y1)), canvas.crop((x0, y0, x1, y1)),
+                               (max(0, int(cbx[0] * W) - x0), max(0, int(cbx[1] * H) - y0),
+                                int(cbx[2] * W) - x0, int(cbx[3] * H) - y0))
         for o in others:  # the other character must not be touched by the removal (overlapping boxes)
             ob = boxes[o]["box"]
             ox0, oy0, ox1, oy1 = int(ob[0] * W), int(ob[1] * H), int(ob[2] * W), int(ob[3] * H)
             ix0, iy0, ix1, iy1 = max(x0, ox0), max(y0, oy0), min(x1, ox1), min(y1, oy1)
-            if ix1 > ix0 and iy1 > iy0:
-                canvas.paste(im.crop((ix0, iy0, ix1, iy1)), (ix0, iy0))
+            if ix1 > ix0 and iy1 > iy0:  # matte mode: not where the moving character was (move-exp: the
+                # dragon's old raised arm came back inside the panda's box -> extra arm, 4/4)
+                keep_m = None if alpha is None else Image.eval(
+                    alpha.crop((ix0 - x0, iy0 - y0, ix1 - x0, iy1 - y0)), lambda v: 255 - v)
+                canvas.paste(im.crop((ix0, iy0, ix1, iy1)), (ix0, iy0), keep_m)
         nw, nh = int(cut.width * scale), int(cut.height * scale)
-        cut = cut.resize((nw, nh), Image.LANCZOS)
         cx = (x0 + x1) / 2 + dx * W
         px, py = int(cx - nw / 2), y1 - nh
-        f = max(6, int(min(nw, nh) * 0.06))
-        mask = Image.new("L", (nw, nh), 0)
-        ImageDraw.Draw(mask).rectangle((f, f, nw - 1 - f, nh - 1), fill=255)
-        canvas.paste(cut, (px, py), mask.filter(ImageFilter.GaussianBlur(f / 2)))
+        if matte:  # move-exp: the rectangle carried the laptop / frame corner -> doubled props and stubs (4/4)
+            alpha.save(out.with_name(out.stem + "__matte.png"))
+            import numpy as np  # Codex 2026-12-15: log how much of each overlapping prop the matte would carry
+            am = np.asarray(alpha) > 127
+            cover = {}
+            for (img, o), ob in self.obj_box.items():
+                if img != str(src):
+                    continue
+                ox0, oy0, ox1, oy1 = (max(x0, int(ob[0] * W)), max(y0, int(ob[1] * H)),
+                                      min(x1, int(ob[2] * W)), min(y1, int(ob[3] * H)))
+                full = max(1, (int(ob[2] * W) - int(ob[0] * W)) * (int(ob[3] * H) - int(ob[1] * H)))
+                if ox1 > ox0 and oy1 > oy0:
+                    cover[o] = round(float(am[oy0 - y0:oy1 - y0, ox0 - x0:ox1 - x0].sum()) / full, 3)
+            matte_cover = cover
+            mask = alpha.resize((nw, nh), Image.LANCZOS)
+            f = 4
+        else:
+            f = max(6, int(min(nw, nh) * 0.06))
+            mask = Image.new("L", (nw, nh), 0)
+            ImageDraw.Draw(mask).rectangle((f, f, nw - 1 - f, nh - 1), fill=255)
+            mask = mask.filter(ImageFilter.GaussianBlur(f / 2))
+        cut = cut.resize((nw, nh), Image.LANCZOS)
+        canvas.paste(cut, (px, py), mask)
         pp = out.with_name(out.stem + "__comp.png")
         canvas.save(pp)
         self.edit(pp, "Clean up this pencil comic panel: blend any visible seams and cut edges around the character "
@@ -224,7 +267,10 @@ class Tools:
         mg = 0.05
         self.seam_region[str(out)] = (max(0, min(x0, px) / W - mg), max(0, min(y0, py) / H - mg),
                                       min(1, max(x1, px + nw) / W + mg), min(1, max(y1, py + nh) / H + mg))
-        self.tone_log.setdefault(str(out), {})["method"] = "remove-paste"
+        self.tone_log.setdefault(str(out), {})["method"] = "remove-matte" if matte else "remove-paste"
+        self.tone_log[str(out)]["carried"] = carried
+        if matte:
+            self.tone_log[str(out)]["matte_cover"] = matte_cover
         return round(time.time() - t, 2)
 
     def crop_turn(self, src: Path, who: str, boxes: dict, side: str, seed: int, out: Path, rnd: int, instr: str):
@@ -359,7 +405,7 @@ class Tools:
                                                   "abruptly where it did not in image 1?")["answer"]
         if composite and self.seam_region.get(str(cand)):  # 1b (Codex 2026-12-15): full-panel counts of the objects
             reg = self.seam_region[str(cand)]                 # near the moved character; fail closed if unparsable
-            near = [o for o in objs if (ob := self.obj_box.get((str(start), o)))
+            near = [o for o in objs if not any(u in o for u in UNCOUNTABLE) and (ob := self.obj_box.get((str(start), o)))
                     and ob[0] < reg[2] and ob[2] > reg[0] and ob[1] < reg[3] and ob[3] > reg[1]]
             out["counts"] = {o: (self.judge.count(start, o), self.judge.count(cand, o)) for o in near}
             out["count_changed"] = [o for o, (a, b) in out["counts"].items() if a is None or b is None or a != b]
@@ -399,6 +445,33 @@ def crop_to(img, box, margin=0.03):
     return q
 
 
+def diff_matte(orig, plate, hull_box=None):
+    """Character alpha from (original crop, same crop of the removal plate): pixels the removal changed are the
+    character; props and background lines that the plate kept are not carried along (fixes-2 move-exp)."""
+    import cv2
+    import numpy as np
+    a = cv2.cvtColor(np.asarray(orig), cv2.COLOR_RGB2LAB).astype(np.float32)
+    b = cv2.cvtColor(np.asarray(plate), cv2.COLOR_RGB2LAB).astype(np.float32)
+    d = cv2.GaussianBlur(np.linalg.norm(a - b, axis=2), (0, 0), 2)
+    d8 = np.clip(d * 255 / max(d.max(), 1e-6), 0, 255).astype(np.uint8)
+    _, m = cv2.threshold(d8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_CLOSE, k, iterations=2), cv2.MORPH_OPEN, k)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(m)
+    if n > 1:  # keep the largest component (the character), fill its holes
+        big = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        m = np.where(lab == big, 255, 0).astype(np.uint8)
+    hm = m.copy()
+    if hull_box:  # hull only over the character itself (pixels), not over carried props and the wall between
+        hx0, hy0, hx1, hy1 = hull_box
+        hm[:] = 0
+        hm[hy0:hy1, hx0:hx1] = m[hy0:hy1, hx0:hx1]
+    cs, _ = cv2.findContours(hm, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if cs:  # white panda face on a white wall differs too little: fill the convex hull of what was found
+        cv2.drawContours(m, [cv2.convexHull(np.vstack(cs))], -1, 255, -1)
+    return Image.fromarray(cv2.GaussianBlur(m, (0, 0), 3))
+
+
 def crop_zoom(src: Path, box, factor: float, out: Path):
     """'Make X bigger' on a single-character panel: deterministic crop around the character, scaled back to the panel
     size (trial 3: the editor's 'zoom in' gave extreme close-ups, 0/4 acceptable). Pixels only: identity unchanged."""
@@ -433,6 +506,7 @@ def area(b):
     return (b[2] - b[0]) * (b[3] - b[1])
 
 
+UNCOUNTABLE = ("city", "skyline", "desk", "wall", "window", "floor", "sky", "background", "building", "board")
 EXPR = ("look", "smile", "eyes", "frown", "surprised", "worried", "angry", "sweat", "happy", "sad")
 
 
@@ -461,8 +535,11 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
         if step["kind"] in ("scale", "zoom", "move") and duo and who in src_boxes:
             f = step.get("factor", 1.0) if step["kind"] != "scale" else step["factor"] ** (1 + 0.15 * (rnd - 1))
             dx = 0.0 if step["kind"] != "move" else (-0.08 if step["side"] == "left" else 0.08) * (1 + 0.5 * (rnd - 1))
-            comp = T.remove_paste if move_method == "remove-paste" else T.composite
-            dt = comp(src, who, src_boxes, f if step["kind"] != "move" else 1.0, dx, sd, p)
+            sc = f if step["kind"] != "move" else 1.0
+            if move_method in ("remove-paste", "remove-matte"):
+                dt = T.remove_paste(src, who, src_boxes, sc, dx, sd, p, matte=move_method == "remove-matte")
+            else:
+                dt = T.composite(src, who, src_boxes, sc, dx, sd, p)
         elif step["kind"] == "scale":
             src_box = src_boxes.get(who, {}).get("box")
             cx = ((src_box[0] + src_box[2]) / 2) if src_box else 0.5
@@ -582,7 +659,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--restore", action="store_true",
                     help="paste the start image back outside the instruction's region (composites, expression edits)")
-    ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste"],
+    ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste", "remove-matte"],
                     help="two-shot move/resize: cut+flat fill+panel blend (trial 4) or removal plate + paste + band blend")
     ap.add_argument("--independent", action="store_true",
                     help="every instruction starts from --start (pass-rate evaluation) instead of chaining")

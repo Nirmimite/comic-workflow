@@ -1,0 +1,7 @@
+**Agree with the direction, with one important change:** treat the difference matte as a proposal for the character mask, not a reliable mask by itself. The removal edit may alter the laptop, whiteboard, or shadows inside the old box; those differences would enter the matte and get pasted along with the character, recreating the same doubling problem. Largest-component filtering won’t help when those props touch the character.
+
+Compare the start image with the removal plate, but constrain the result using the character’s known box/shape and inspect whether the mask includes background props. If it does, reject the candidate for human review rather than paste it. Also keep a small, explicit protection region for visible props that overlap the character, if your masks can represent it.
+
+The hands-on-desk case is a real risk: removal may erase the desk or laptop beneath them, leaving pasted hands that appear to float. Check the vacated area and the hand contact points; if removal changes the supporting surface, either restore those pixels from the start image or fail closed. Preserve shadows only when they move plausibly with the character.
+
+I’d test this as a guarded experiment: matte paste plus edge-only blending, with visual review of the old box, new box, and contact points. The 4/4 doubling result makes the current remove-then-paste unsuitable as an automatic fix on its own.
