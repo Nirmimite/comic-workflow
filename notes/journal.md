@@ -854,3 +854,36 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   OPEN (8B judge limit); the start pre-check said "already satisfied" for all 4 no-ops but also for mug removal / frown
   here and several real edits in trial 5 → logged only. "remove the mug" fixed by the object_box fallback (2/2 good,
   trial 5: 0/4). "remove the monitor" 0/4 (editor smears one of two monitors).
+
+## 2026-12-15 (evening) — layered panels: plan, Phase 0–2 (Anuj: "should we use a different base model or train at the encoder level…" → layers instead; "yes" to plan + Codex)
+- Diagnosis given to Anuj:
+  - the remaining failures are mostly 4B edit and layout limits;
+  - data (captions, teacher flaws) is the biggest fixable cause;
+  - training is least likely;
+  - the eval had process faults (wrong judge model, my labels, small sets).
+  Recommended against a new image-only or encoder-level model (≈300 images is far too few). Proposed layered panels
+  instead: plate + RGBA character layers, with moves and removals done as layer operations.
+- Plan notes/plan-layered-panels.md. Codex: AGREE WITH CHANGES (blind controls, fail-closed mattes, same-start
+  comparison, layer schema, no "exact no-op" overclaim), all adopted.
+- **Phase 0 (mattes):**
+  - border flood-fill fails on the dragon: whisker loops enclose background;
+  - the grey key bit holes in the grey laptop;
+  - a green chroma key works 8/8: the model keeps the characters monochrome on #00ff00; despill to grey.
+- **Phase 1 (coherence, blind sheet, my labels):**
+  - controls 3/3;
+  - FLUX 3 plate + layers with no harmonize 2/2;
+  - harmonize band 1/2, wide 0/2;
+  - 4B+A5 plates 0/6 (photographic: the LoRA style doesn't hold without characters).
+  Bug caught: the layer tone gamma pinned at 1.8 (v1 archived). Codex review of the Phase 1 code made me fix the restore
+  masks (contact shadows), the plate prop check, double alpha and the wide margin before the run.
+- **Phase 2 (moves, same locked start, blind):**
+  - layers, no harmonize: 3/3 good;
+  - blend 0/12;
+  - layers + band harmonize 0/12.
+  The 8B judge passed all 27. Codex reviewed the code (fix: report 1-vs-1 as well as per-candidate rates) and verified
+  the results (CORRECTIONS: all were caveats, now recorded in notes/figures/layers.md).
+- Takeaways for the article:
+  - deterministic layer ops beat every editor-based move;
+  - every 4B "harmonize/blend" pass adds halos or washes that the judge cannot see.
+- Next: Anuj's labels on runs/layers/phase1/blind-sheet.png (go/no-go), then a second scene before Phase 3 (layer-local
+  edits and removals, iterate.py integration).

@@ -168,7 +168,9 @@ def cmd_compose(out):
             L = L.resize((int(L.width * P["scale"]), int(L.height * P["scale"])), Image.LANCZOS)
             x0, y0 = P["x"], P["y"]
             full = place_layer(L, x0, y0)
-            full, linfo = tone_layer(full, canvas.convert("RGB"), p3im, tgt[who]["box"])
+            # v1 used tone_layer (gamma on the P3 character box): pinned at the 1.8 limit for every layer -> near-black
+            # characters (the box crop is dominated by P3's darker wall). Layers come from the same 4B+A5 style: no tone.
+            linfo = {"gamma": 1.0, "note": "layer tone off (v1 gamma pinned at 1.8, archived in v1-gamma-bug/)"}
             lpath = out / "compose" / f"{pp.stem}__{who}-rgba.png"
             full.save(lpath)
             canvas = Image.alpha_composite(canvas, full)
@@ -185,11 +187,12 @@ HARM = ("Clean up this pencil comic panel so it reads as one drawing: blend the 
         "speech bubbles.")
 
 
-def masks(manifest, kind):
+def masks(manifest, kind, root=ROOT, size=(W, H)):
     import cv2
+    W, H = size
     m = np.zeros((H, W), np.uint8)
     for L in manifest["layers"]:
-        a = np.asarray(Image.open(ROOT / L["rgba"]).getchannel("A"))
+        a = np.asarray(Image.open(root / L["rgba"]).getchannel("A"))
         fg = (a > 127).astype(np.uint8) * 255
         if kind == "band":
             k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (49, 49))  # 24 px each side of the alpha edge

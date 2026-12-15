@@ -1,0 +1,5 @@
+1. **High — candidate-count bias favors blend.** In [queue_layers_phase2.sh](scripts/queue_layers_phase2.sh:16), blend gets four candidates, while layers-none gets one on line 17. Because `iterate.py` selects the best passing candidate, this gives blend more chances to win; layers-none’s determinism explains why repeating it adds no information, but it doesn’t make the comparison fair. **Fix:** compare one blend candidate against layers-none, or report blend’s four-candidate best-of-four result separately.
+
+The layer transform uses the same move offsets, scale factors, judge boxes, guards, and restore flow as blend: candidate parameters are set in [iterate.py](scripts/iterate.py:597), and both paths enter the existing checks and restore logic at lines 783–808. The bottom-center anchor is consistent with `Tools.composite`. The band mask and its feathering are internally consistent with the phase-one implementation; the recorded exact-outside-mask result supports that. Phase-one labels support `plate-flux3__s1__none` as a coherent locked start.
+
+**Verdict: FIX FIRST** — equalize the candidate count for the blend comparison.

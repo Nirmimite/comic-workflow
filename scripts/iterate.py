@@ -274,6 +274,60 @@ class Tools:
             self.tone_log[str(out)]["matte_cover"] = matte_cover
         return round(time.time() - t, 2)
 
+    def layer_move(self, src: Path, who: str, boxes: dict, scale: float, dx: float, seed: int, out: Path):
+        """Layered panels Phase 2 (notes/plan-layered-panels.md): the panel is plate + RGBA character layers
+        (self.layers = Phase 1 manifest). Move/resize = re-place the character's ORIGINAL layer image (no cut-off edge)
+        scaled about the bottom-centre of its judge box and shifted by dx, then recomposite in z order. Optional band
+        harmonize (self.layer_harmonize == "band"): one 4B edit restored to a band around the layers' alpha edges."""
+        from tone_match import curve
+        man = self.layers
+        if Path(src).resolve() != Path(self.layers_start).resolve():
+            raise SystemExit("layers mode: src must be the manifest's start composite (no chaining yet)")
+        t = time.time()
+        plate = Image.open(man["plate"]).convert("RGB")
+        W, H = plate.size
+        g = man["plate_tone"]["gamma"]
+        canvas = (curve(plate, g) if abs(g - 1.0) > 1e-6 else plate).convert("RGBA")
+        b = boxes[who]["box"]
+        ax, ay = (b[0] + b[2]) / 2 * W, b[3] * H
+        placed = []
+        for L in sorted(man["layers"], key=lambda L: L["z"]):
+            s_, x_, y_ = L["scale"], L["x"], L["y"]
+            if L["id"] == who:
+                x_, y_, s_ = ax + (x_ - ax) * scale + dx * W, ay + (y_ - ay) * scale, s_ * scale
+            src_l = Image.open(L["layer"]).convert("RGBA")
+            src_l = src_l.resize((max(1, int(src_l.width * s_)), max(1, int(src_l.height * s_))), Image.LANCZOS)  # int() as in Phase 1 compose
+            x0, y0 = int(round(x_)), int(round(y_))
+            full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            cx0, cy0 = max(0, -x0), max(0, -y0)
+            full.paste(src_l.crop((cx0, cy0, min(src_l.width, W - x0), min(src_l.height, H - y0))), (x0 + cx0, y0 + cy0))
+            fp = out.with_name(out.stem + f"__{L['id']}-rgba.png")
+            full.save(fp)
+            placed.append({"id": L["id"], "rgba": str(fp), "scale": round(s_, 4), "x": x0, "y": y0, "z": L["z"]})
+            canvas = Image.alpha_composite(canvas, full)
+        comp = canvas.convert("RGB")
+        nb = (ax + (b[0] * W - ax) * scale + dx * W, ay + (b[1] * H - ay) * scale,
+              ax + (b[2] * W - ax) * scale + dx * W, b[3] * H)
+        mg = 0.05
+        self.seam_region[str(out)] = (max(0, min(b[0], nb[0] / W) - mg), max(0, min(b[1], nb[1] / H) - mg),
+                                      min(1, max(b[2], nb[2] / W) + mg), min(1, max(b[3], nb[3] / H) + mg))
+        info = {"method": "layers", "harmonize": self.layer_harmonize, "placed": placed, "new_box": [round(v, 1) for v in nb]}
+        if self.layer_harmonize == "band":
+            import numpy as np
+            from layers_phase1 import HARM, masks
+            cp = out.with_name(out.stem + "__comp.png")
+            comp.save(cp)
+            r = self.generator("edit4b").generate_image(seed=seed, prompt=HARM, image_paths=[str(cp)], width=W, height=H,
+                                                        num_inference_steps=4)
+            ed, tinfo = tone_to(r.image.convert("RGB"), comp)
+            _, soft = masks({"layers": [{"rgba": x["rgba"]} for x in placed]}, "band", root=Path("."), size=(W, H))
+            a_, b_ = np.asarray(comp).astype(np.float32), np.asarray(ed).astype(np.float32)
+            comp = Image.fromarray((a_ * (1 - soft[..., None]) + b_ * soft[..., None]).round().astype(np.uint8))
+            info["tone"] = tinfo
+        comp.save(out)
+        self.tone_log[str(out)] = info
+        return round(time.time() - t, 2)
+
     def crop_turn(self, src: Path, who: str, boxes: dict, side: str, seed: int, out: Path, rnd: int, instr: str):
         """Turn one character by editing only its own region (4B + A5 edit on the crop + direction-matched profile
         ref), then paste back with a feathered mask. Layout, the other character and the props stay untouched.
@@ -544,7 +598,9 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
             f = step.get("factor", 1.0) if step["kind"] != "scale" else step["factor"] ** (1 + 0.15 * (rnd - 1))
             dx = 0.0 if step["kind"] != "move" else (-0.08 if step["side"] == "left" else 0.08) * (1 + 0.5 * (rnd - 1))
             sc = f if step["kind"] != "move" else 1.0
-            if move_method in ("remove-paste", "remove-matte"):
+            if move_method == "layers":
+                dt = T.layer_move(src, who, src_boxes, sc, dx, sd, p)
+            elif move_method in ("remove-paste", "remove-matte"):
                 dt = T.remove_paste(src, who, src_boxes, sc, dx, sd, p, matte=move_method == "remove-matte")
             else:
                 dt = T.composite(src, who, src_boxes, sc, dx, sd, p)
@@ -679,7 +735,9 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--restore", action="store_true",
                     help="paste the start image back outside the instruction's region (composites, expression edits)")
-    ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste", "remove-matte"],
+    ap.add_argument("--layers", help="layers mode: Phase 1 manifest (*__layers.json); --start must be its __none.png")
+    ap.add_argument("--layer-harmonize", default="none", choices=["none", "band"])
+    ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste", "remove-matte", "layers"],
                     help="two-shot move/resize: cut+flat fill+panel blend (trial 4) or removal plate + paste + band blend")
     ap.add_argument("--independent", action="store_true",
                     help="every instruction starts from --start (pass-rate evaluation) instead of chaining")
@@ -688,6 +746,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "loop.jsonl", "a")
     T = Tools(a.judge)
+    T.layers, T.layer_harmonize = (json.loads(Path(a.layers).read_text()) if a.layers else None), a.layer_harmonize
+    T.layers_start = a.start
+    if a.move_method == "layers" and not a.layers:
+        raise SystemExit("--move-method layers needs --layers")
     print(f"[gen] load_s: {T.judge.load_s} judge={a.judge}", flush=True)
     cur = Path(a.start)
     start_boxes, _ = T.boxes(cur)
@@ -695,7 +757,8 @@ def main():
     base_id = {c: T.identity(cur, c, start_boxes.get(c, {}).get("box")) for c in a.chars}
     base_objs = T.inventory(cur)
     print(f"[loop] start objects: {base_objs}", flush=True)
-    log.write(json.dumps({"event": "start", "image": str(cur), "flags": base_flags, "identity": base_id,
+    log.write(json.dumps({"event": "start", "image": str(cur), "judge": a.judge, "move_method": a.move_method,
+                          "layers": a.layers, "layer_harmonize": a.layer_harmonize, "flags": base_flags, "identity": base_id,
                           "boxes": {k: v["box"] for k, v in start_boxes.items()}}) + "\n")
     n = 0
     for si, instr in enumerate(a.instruct, 1):
