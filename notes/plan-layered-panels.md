@@ -137,3 +137,41 @@ Rebuild P3 (runs/007-finish-v3/tone/007-p3-...png) as layers:
    - Generation: Phase 0 ~16 images (~6 min); Phase 1 ~8 plates + 2 FLUX 3 controls + 12 harmonize passes (~20 min);
      Phase 2 ~24 candidates + judge (~25 min).
    - On top of that: matte checking, labelling and sheet building, and Anuj's labels for the Phase 1 sheet.
+
+## Second scene (2026-12-16; Anuj: "proceed with second scene without my labels")
+Codex (codex-review-layers-results.md) asked for more evidence before Phase 3. Anuj's Phase 1 labels are still pending;
+he asked to go ahead without them, so every label below is claude-visual and the Phase 1 sheet stays open for him.
+
+**Target S2** (production/layers-s2-target.yaml): a new FLUX 3 two-shot that differs from P3 on purpose:
+- mirrored sides (dragon LEFT, panda RIGHT), one character standing, a different prop in the plate (wall screen);
+- an interaction across the gap (panda points at the screen), which layering could break;
+- 1152×768 straight from the production two-shot route (FLUX 3 q8, 16 steps, refs + bbox). No outpaint/tone chain,
+  unlike P3.
+- Seeds 1–4. Pre-registered: target = lowest seed that passes canon and has no overlap between the characters; the next
+  two seeds are the controls.
+
+**Phase 0 on S2:** green-key layers with the production single route (4B + A5), refs = S2 crops
+(`layers.py refs --target <S2> --prefix s2`), poses matched to S2, 4 seeds each, chroma matte.
+- Pre-registered: per character, the lowest seed whose matte is usable on the fail-closed rubric AND whose pose matches
+  S2 (facing direction, arms crossed / pointing). On P3 s1 was used with no picking; here the pose check is needed
+  because standing/pointing varies more. Picks and rejects are logged with the reason.
+
+**Phase 1 on S2** (`layers_phase1.py --scene production/layers-s2-scene.yaml`, same code as P3):
+- FLUX 3 plates, 2 seeds, plate prompt = S2 without characters and without layer props; background reference = a crop
+  of S2 with no character in it.
+- Compose with the same head-matched placement; z set by hand per scene.
+- Arms: **none only**. Harmonize was 1/4 (Phase 1) and 0/12 (Phase 2), and 4B plates were 0/6, so both are dropped.
+- Blind sheet: 2 layered + S2 + 2 controls. Labels claude-visual; the same rubric.
+
+**Phase 2 on S2:** start = the better S2 layered composite (by my blind label; if neither is coherent, stop and report).
+- 6 instructions: move the panda to the left / move the dragon to the right (toward each other, tests overlap and z),
+  move the dragon to the left / move the panda to the right (toward the frame edge), make the dragon a little smaller,
+  make the panda a little bigger.
+- Arms: blend (4 candidates, the current loop) and layers-none (1, deterministic). layers-band is dropped (0/12).
+- Same iterate.py, judge = LOOP_JUDGE, --rounds 1 --independent --restore.
+- Report: per-candidate good rate, blend seed 101 alone vs layers-none (1 vs 1), blend best-of-4; judge pass rates.
+
+**Also checked on S2** (new, cheap): does the panda still point at the screen after layering and after moves? Labelled
+as a separate column, because a layer move can keep pixels exact and still break the story.
+
+Cost: ~6 min target, ~3 min layers, ~4 min plates, ~2 min compose, ~25 min Phase 2 (24 blend edits + judge).

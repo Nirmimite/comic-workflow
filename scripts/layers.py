@@ -1,7 +1,9 @@
 #!/usr/bin/env python
 """Layered panels (notes/plan-layered-panels.md, Codex-reviewed 2026-12-15).
 
-  layers.py refs                      crop P3's characters into data/refs/p3-{panda,dragon}.png (Phase 0/1 references)
+  layers.py refs [--target T --prefix s2]
+                                      crop the target's characters (default P3) into data/refs/<prefix>-{panda,dragon}.png
+                                      (Phase 0/1 references); boxes from T.locate.json, made with judge.LOOP_JUDGE if missing
   layers.py matte <dir> [--t 10] [--key] [--glob G] [--sub S]
                                       border flood-fill matte for every <dir>/*__s*.png -> <dir>/mattes/*.png (L) and
                                       <dir>/mattes/sheet.png (each cut-out over black and over a checkerboard)
@@ -20,16 +22,26 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 P3 = ROOT / "runs/007-finish-v3/tone/007-p3-duo-new-paradigm__s1__op-s1__op-s1__tone.png"
-P3_BOXES = json.loads(P3.with_suffix(".locate.json").read_text())
 
 
-def refs():
-    im = Image.open(P3).convert("RGB")
+def boxes_of(target: Path):
+    lp = target.with_suffix(".locate.json")
+    if not lp.exists():
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from judge import LOOP_JUDGE, Judge
+        r = Judge(LOOP_JUDGE).locate(target)
+        lp.write_text(json.dumps({**r, "judge": LOOP_JUDGE}, indent=2))
+        print(f"[layers] locate ({LOOP_JUDGE}) -> {lp}")
+    return json.loads(lp.read_text())
+
+
+def refs(target: Path = P3, prefix: str = "p3"):
+    im = Image.open(target).convert("RGB")
     W, H = im.size
-    for c in P3_BOXES["chars"]:
+    for c in boxes_of(target)["chars"]:
         b, m = c["box"], 0.02
         box = (int(max(0, b[0] - m) * W), int(max(0, b[1] - m) * H), int(min(1, b[2] + m) * W), int(min(1, b[3] + m) * H))
-        out = ROOT / "data/refs" / f"p3-{c['label']}.png"
+        out = ROOT / "data/refs" / f"{prefix}-{c['label']}.png"
         im.crop(box).save(out)
         print(f"[layers] ref {out} box={box}")
 
@@ -154,7 +166,9 @@ def do_matte(d: Path, t: float, key: bool = False, glob: str = "*__s?.png", sub:
 def main():
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
-    sp.add_parser("refs")
+    r = sp.add_parser("refs")
+    r.add_argument("--target", default=str(P3))
+    r.add_argument("--prefix", default="p3")
     m = sp.add_parser("matte")
     m.add_argument("dir")
     m.add_argument("--t", type=float, default=10.0)
@@ -164,7 +178,7 @@ def main():
     m.add_argument("--sub", default="mattes")
     a = ap.parse_args()
     if a.cmd == "refs":
-        refs()
+        refs(Path(a.target).resolve(), a.prefix)
     else:
         do_matte(Path(a.dir).resolve(), a.t, a.key, a.glob, a.sub, a.chroma)
 

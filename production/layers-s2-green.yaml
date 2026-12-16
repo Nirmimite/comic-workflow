@@ -1,0 +1,15 @@
+# Layered panels, second scene, Phase 0 (notes/plan-layered-panels.md "Second scene"): characters alone on a green key,
+# poses matched to the S2 target (runs/20261216-075006-s2-target/out/s2-duo-wall-screen__s1.png). Production single
+# route (4B + A5 + refs); refs = S2 crops so identity matches the panel. Pick per character: lowest seed whose matte is
+# usable AND whose pose matches S2.
+seeds: [1, 2, 3, 4]
+size: [1024, 1024]
+panels:
+  - id: s2-panda-green
+    chars: [panda]
+    refs: [s2-panda]
+    text: "Medium shot, three-quarter view facing left. Standing, pointing excitedly to the left with one raised paw, the other paw in his hoodie pocket, open-mouthed smile. Isolated alone on a flat solid bright green (#00ff00) chroma-key background, no floor, no wall, no scenery"
+  - id: s2-dragon-green
+    chars: [dragon]
+    refs: [s2-dragon]
+    text: "Medium shot, three-quarter view facing right. Seated in a black office chair with armrests, arms crossed over his chest, skeptical half-lidded eyes. Isolated alone on a flat solid bright green (#00ff00) chroma-key background, no floor, no wall, no scenery"

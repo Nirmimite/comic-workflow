@@ -1,0 +1,14 @@
+# Layered panels, second scene (notes/plan-layered-panels.md, "Second scene"): a new two-shot target that differs from P3
+# (dragon LEFT, panda RIGHT, panda standing, wall screen in the plate). Production two-shot route (FLUX 3 + refs + bbox).
+# Pre-registered: target = lowest seed that passes canon and has no overlap between the characters; the next two seeds
+# are the controls.
+seeds: [1, 2, 3, 4]
+size: [1152, 768]
+panels:
+  - id: s2-duo-wall-screen
+    chars: [panda, dragon]
+    refs: [panda-004-p1-excited-3q, panda-002-r1-worried-3q, dragon-002-r1-armscrossed-3q, dragon-004-p2-sipping-profile]
+    text: "Medium wide shot. Vibe Dragon on the LEFT seated in an office chair with his arms crossed, skeptical half-lidded eyes; Dev Panda on the RIGHT standing, pointing excitedly at a large blank screen mounted on the wall behind them, spectacles on; a window with a misty city skyline on the far left; the two characters do not touch or overlap; empty space along the top."
+    bbox:
+      - {id: dragon, bbox: [250, 40, 1000, 450], desc: "Vibe Dragon seated, arms crossed, skeptical, wingless, no clothing"}
+      - {id: panda, bbox: [150, 560, 1000, 920], desc: "Dev Panda standing, pointing excitedly, spectacles on, dark hoodie"}

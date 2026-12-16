@@ -89,3 +89,70 @@
     - Phase 0 has no pixel-loss estimate.
     - Layers-none has 3 candidates against 12 for each of the other arms.
   - **Next: more evidence before Phase 3** (Anuj's labels; a second scene and more instructions).
+
+## Second scene S2 (2026-12-16; Anuj: "proceed with second scene without my labels")
+Plan: notes/plan-layered-panels.md "Second scene" (Codex: notes/codex-review-layers-s2.md, AGREE WITH CHANGES, applied).
+All labels claude-visual; Anuj's Phase 1 (P3) labels are still pending.
+
+**Target:** runs/20261216-075006-s2-target (FLUX 3 two-shot, 1152×768, 4 seeds). Dragon LEFT seated with arms crossed,
+panda RIGHT standing and pointing, wall screen. Seed 1 by the pre-registered rule (lowest seed passing canon, no overlap);
+s2/s3 are controls (notes/figures/layers-s2-target-labels.jsonl).
+
+**Phase 0:** runs/20261216-075459-s2-phase0-green (4B + A5, refs = S2 crops via `layers.py refs --target`). Chroma matte
+8/8 usable at sheet size; s1 of each inspected at full size, usable and pose-matched → picked
+(notes/figures/layers-s2-phase0-labels.jsonl).
+
+**Phase 1** (`layers_phase1.py --scene production/layers-s2-scene.yaml`; FLUX 3 plates ×2; arm none only):
+
+| version | coherent |
+|---|---|
+| controls (S2 s1, s2, s3), blind | 3/3 |
+| layered v1 (head-matched placement), blind | **0/2**: floating panda (full-body layer ends above the floor line); straight cut 5 px above the frame bottom under the dragon's chair |
+| layered v2 (`fit_bottom`: a target figure that runs off the frame bottom must also run off in the layer; head top kept, scaled about it), **not blind, post hoc** | 1/2: plate s1 yes; plate s2 no (plate gamma 1.6: wall darker and scratchier than the characters) |
+
+- Lesson: head-matched placement works when the figures are cut by a desk (P3), not for a standing figure. Framing
+  must be matched too.
+- v1 archived in runs/layers/s2/v1-floating/. Codex (notes/codex-review-layers-s2-v2.md): the fit math is right; an
+  independent recompose matched the v2 composite with 0 px differing. Proceed as exploratory, with the start selection
+  reported as post hoc and non-blind.
+
+**Phase 2** (start = v2 plate s1; 6 instructions; `--rounds 1 --independent --restore`; judge = LOOP_JUDGE). Blind
+per-step sheets (scripts/blind_steps.py → runs/layers/s2/phase2/blind-step{1..6}*.png). Labelled by letter before
+opening blind-key.json; notes/figures/layers-s2-phase2-labels.jsonl.
+
+| arm | good | 1-vs-1 (seed 101) | blend best-of-4 (steps with ≥1 good) | judge passed |
+|---|---|---|---|---|
+| layers-none v1 (blind) | 4/6 | 4/6 | – | 5/6 |
+| **layers-none v2** (restore-region fix) | **6/6** (2 re-labelled, not blind; 4 carry their blind v1 labels: v1 differed from the recomposite by ≤2 levels there) | 6/6 | – | 6/6 |
+| blend (current loop), blind | **0/24** | 0/6 | 0/6 | 13/24 |
+
+- Blend failures:
+  - pale washed rectangles with hard edges in most of the 24;
+  - broken or stubbed screen frames;
+  - ghosted chair arms;
+  - in step 2, the panda's pointing finger became a fist (4/4: the edit repainted the pointing hand inside the seam
+    region).
+- **The judge passed 13 of the 24 bad blend candidates.** Its failures were mostly the DINOv2 identity guard
+  (id_drop > 0.05), not the defects.
+- **Layers v1 failures were a restore bug, not the matte** (first diagnosed as a matte shadow; wrong).
+  - `--restore` pasted the start back outside "judge box (old ∪ new) + 0.05". The judge's dragon box misses the chair
+    back that the layer carries, so a translucent sliver of the old chair back stayed in the picture.
+  - Fix (iterate.py `layer_move`): the restore and guard region is the moved layer's old ∪ new alpha bbox + 4σ of the
+    restore feather. Codex agreed (notes/codex-review-layers-s2-restore.md).
+- **Exactness check** (scripts/check_layer_exact.py, runs/layers/exactness-check.log): every candidate vs the pure
+  recomposite of its placed layers over the toned plate.
+  - v2, both scenes: max |Δ| = 0 for all 9.
+  - v1, S2 steps 2 and 5: 8,884 and 8,794 px differ, max 161 (the ghost).
+  - v1, P3 steps 1 and 3: ~2.1k px differ, max 95. A faint streak beside the dragon's chair arm, missed in the original
+    P3 3/3 labels; revised as minor in notes/figures/layers-phase2-labels.jsonl. P3 v2 (runs/layers/phase2/layers-none-v2) is exact, 3/3.
+- Interaction (pointing): it reads in all layered moves. When the panda moves left or the dragon moves right, the
+  finger lands at the dragon's snout. It still reads as pointing at the dragon, but the gap is gone. Nothing adjusts the
+  gesture to the new layout; a layered move can keep the pixels exact and still change the story.
+- Caveats:
+  - two panels;
+  - one rater;
+  - layers-none is deterministic: 1 candidate per instruction against 4 for blend;
+  - the S2 start was chosen after a post-hoc placement fix;
+  - v2 re-labels of S2 steps 2 and 5 are not blind.
+- Codex verification (notes/codex-review-layers-s2-results.md): counts confirmed after 2 wording corrections
+  (applied); it re-ran the exactness check: 0 for all 9 v2 candidates.

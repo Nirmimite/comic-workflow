@@ -887,3 +887,31 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   - every 4B "harmonize/blend" pass adds halos or washes that the judge cannot see.
 - Next: Anuj's labels on runs/layers/phase1/blind-sheet.png (go/no-go), then a second scene before Phase 3 (layer-local
   edits and removals, iterate.py integration).
+
+## 2026-12-16 — layered panels, second scene (Anuj: "proceed with second scene without my labels")
+- **Plan:** a second scene unlike P3 (sides mirrored, standing panda, wall screen, pointing across the gap), 6 move
+  instructions. Codex: AGREE WITH CHANGES (sheet exit code, target-rule evidence, `masks()` default size). Applied.
+- **Built:**
+  - `layers_phase1.py --scene` (P3 constants become a YAML; P3 stays the default);
+  - `layers.py refs --target/--prefix`;
+  - scripts/queue_layers_s2.sh, scripts/blind_steps.py, scripts/check_layer_exact.py.
+- **What broke, in order:**
+  1. **Floating panda.** Head-matched placement put a full-body panda layer above the floor line, and cut the dragon's
+     chair 5 px above the frame bottom. Blind S2 Phase 1 came out 0/2 layered vs 3/3 controls. Fix: `fit_bottom`
+     scales the layer about the head top until it runs off the frame like the target figure. Re-labelled 1/2, not blind
+     and post hoc, as Codex required in the report.
+  2. **Ghost chair back in 2 of the 6 S2 layer moves.** I first blamed the matte. Wrong: no layer has alpha there.
+     `--restore` pasted the start back outside the judge box, and the judge box misses the chair back. The same bug
+     left a faint streak in P3's Phase 2 layer moves that I had labelled good. Fix: restore to the moved layer's alpha
+     bbox (old ∪ new) + 4σ. The exactness check is now 0 for all 9 candidates in both scenes.
+- **Result:**
+  - S2 layer moves: 6/6 (v2; 4/6 blind before the fix).
+  - S2 blend: 0/24.
+  - The judge passed 13 of the 24 bad blend candidates.
+  - Across both scenes, layer moves are 9/9 exact and good; the loop's blend is 0/36 on layered starts.
+- **Open:**
+  - Anuj's P3 Phase 1 labels.
+  - A pointing gesture doesn't follow a move (story risk, not pixels).
+  - Contact shadows are still absent.
+  - Plates need a tone guard: gamma 1.6 made one plate look pasted.
+  - Then Phase 3 (removals and expressions on layers): separate plan + Codex review.

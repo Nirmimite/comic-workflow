@@ -1,0 +1,14 @@
+# Layered panels, second scene (notes/plan-layered-panels.md "Second scene"): scene config for scripts/layers_phase1.py.
+target: runs/20261216-075006-s2-target/out/s2-duo-wall-screen__s1.png      # pre-registered: lowest seed passing canon + no overlap
+controls:                                                                   # next two seeds of the same production call
+  - runs/20261216-075006-s2-target/out/s2-duo-wall-screen__s2.png
+  - runs/20261216-075006-s2-target/out/s2-duo-wall-screen__s3.png
+layers:                                                                     # Phase 0 S2, seed 1 (usable + pose match)
+  panda: runs/20261216-075459-s2-phase0-green/out/mattes/s2-panda-green__s1__layer.png
+  dragon: runs/20261216-075459-s2-phase0-green/out/mattes/s2-dragon-green__s1__layer.png
+z: {dragon: 1, panda: 2}                                                    # by hand: panda's pointing arm in front if they meet
+props: {panda: [], dragon: [chair]}                                         # dragon's chair is in contact -> in his layer
+bg_ref_box: [0, 0, 1, 0.15]                                                 # window + screen top + wall, above both heads
+size: [1152, 768]
+scene: "Medium wide shot of an empty office: a tall window with a misty city skyline on the far left, a large blank screen with a thin dark frame mounted on the plain wall in the upper right half, a plain wall in the middle, a wooden floor at the very bottom. No characters, no people, no animals, no chairs, no furniture in the foreground. No text, no speech bubbles."
+fit_bottom: true                                                            # v2 after the v1 blind labels (floating panda, cut chair)

@@ -309,8 +309,20 @@ class Tools:
         nb = (ax + (b[0] * W - ax) * scale + dx * W, ay + (b[1] * H - ay) * scale,
               ax + (b[2] * W - ax) * scale + dx * W, b[3] * H)
         mg = 0.05
-        self.seam_region[str(out)] = (max(0, min(b[0], nb[0] / W) - mg), max(0, min(b[1], nb[1] / H) - mg),
-                                      min(1, max(b[2], nb[2] / W) + mg), min(1, max(b[3], nb[3] / H) + mg))
+        # S2 Phase 2: the judge box misses parts of a layer (the dragon's chair back), so restoring outside it pasted a
+        # translucent sliver of the old chair back. Pixels change only where the moved layer's alpha was or is: use the
+        # union of its old and new alpha bboxes + 4 sigma of restore()'s feather (0.015 * max(W, H)) on each axis, so
+        # the restored candidate equals the composite (Codex: 0.05 * H was only ~2.2 sigma vertically).
+        bbs = [Image.open(r).getchannel("A").getbbox() for r in
+               (next(L["rgba"] for L in man["layers"] if L["id"] == who), next(x["rgba"] for x in placed if x["id"] == who))]
+        bbs = [q for q in bbs if q]  # getbbox() is None for an empty layer
+        if bbs:
+            mx_, my_ = 4 * 0.015 * max(W, H) / W, 4 * 0.015 * max(W, H) / H
+            self.seam_region[str(out)] = (max(0, min(q[0] for q in bbs) / W - mx_), max(0, min(q[1] for q in bbs) / H - my_),
+                                          min(1, max(q[2] for q in bbs) / W + mx_), min(1, max(q[3] for q in bbs) / H + my_))
+        else:
+            self.seam_region[str(out)] = (max(0, min(b[0], nb[0] / W) - mg), max(0, min(b[1], nb[1] / H) - mg),
+                                          min(1, max(b[2], nb[2] / W) + mg), min(1, max(b[3], nb[3] / H) + mg))
         info = {"method": "layers", "harmonize": self.layer_harmonize, "placed": placed, "new_box": [round(v, 1) for v in nb]}
         if self.layer_harmonize == "band":
             import numpy as np
