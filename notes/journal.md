@@ -915,3 +915,12 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   - Contact shadows are still absent.
   - Plates need a tone guard: gamma 1.6 made one plate look pasted.
   - Then Phase 3 (removals and expressions on layers): separate plan + Codex review.
+
+## 2026-12-17 — layered panels, plate tone guard
+- Anuj on the P3 Phase 1 blind sheet: "looked fine" (whole sheet, no per-tile labels; mine were 6/15). Recorded as
+  sheet-level in notes/figures/layers-phase1-anuj.jsonl.
+- Plate tone now matched on the background only (outside the target's character boxes). Whole-image matching had
+  darkened empty plates to make up for the characters they don't have. Background tone 4/6 coherent vs 3/6; the one
+  flip is the S2 plate that looked pasted (gamma 1.6 → 1.35). Placement unchanged; one plate identical (tie).
+- The pre-registered guard (0.80–1.25) would have dropped that very plate and another coherent one: kept as a logged
+  diagnostic, not re-tuned on 6 plates. Codex reviewed plan, diff and results.

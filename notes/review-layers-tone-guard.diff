@@ -1,0 +1,166 @@
+diff --git a/scripts/layers_phase1.py b/scripts/layers_phase1.py
+index 2f795e7..0c1019a 100644
+--- a/scripts/layers_phase1.py
++++ b/scripts/layers_phase1.py
+@@ -10,6 +10,12 @@ Steps (one model in memory at a time; queue: scripts/queue_layers_phase1.sh):
+   harmonize --out D  4B editor seam pass per composite, restored to (band) alpha-edge band or (wide) layer bbox + 0.05;
+                      exactness check outside the mask
+   sheet    --out D   blind, shuffled sheet of every composite + controls; key in D/blind-key.json (do not look while labelling)
++
++Tone guard (notes/plan-layers-tone-guard.md, Codex-reviewed 2026-12-17):
++  compose --tone bg --compose-dir compose-tg   plate gamma chosen on the BACKGROUND only (pixels outside the target's
++                     padded judge character boxes, same mask on plate and target), guard 0.80 <= gamma <= 1.25
++                     (pre-registered; outside = plate flagged tone_guard "fail"). Default --tone full = unchanged.
++  sheet --compose-dir compose-tg --with compose   blind sheet in D/compose-tg/: new + old __none composites + controls
+ Pre-registered inputs: Phase-0 green layers s1 (panda and dragon), no picking.
+ 
+ --scene S.yaml (second scene, notes/plan-layered-panels.md "Second scene") overrides the P3 constants: target, layers,
+@@ -115,6 +121,37 @@ def place_layer(L: Image.Image, x0: int, y0: int):
+     return full
+ 
+ 
++TONE_GUARD = (0.80, 1.25)  # pre-registered before any bg-tone output (notes/plan-layers-tone-guard.md)
++
++
++def tone_bg(plate: Image.Image, target: Image.Image, boxes, pad=0.02):
++    """Gamma (same grid and tone_match.curve as iterate.tone_to) that brings the plate's BACKGROUND lightness histogram
++    closest to the target's background: both histograms (32 bins of Lab L, as tone_hist) only over pixels outside the
++    target's character boxes padded by `pad`, same mask on both, both downsampled to 256 px wide. The whole-image
++    tone_to darkened empty plates to make up for the characters they don't have (S2 plate s2: gamma 1.6)."""
++    from tone_match import curve, lab
++    w, h = 256, max(1, int(256 * plate.height / plate.width))
++    assert plate.size == target.size, (plate.size, target.size)
++    keep = np.ones((h, w), bool)
++    for b in boxes:
++        x0, y0 = int(max(0, b[0] - pad) * w), int(max(0, b[1] - pad) * h)
++        x1, y1 = int(np.ceil(min(1, b[2] + pad) * w)), int(np.ceil(min(1, b[3] + pad) * h))
++        keep[y0:y1, x0:x1] = False
++    hist = lambda im: (lambda c: c / max(c.sum(), 1))(np.histogram(lab(im)[..., 0][keep], bins=32, range=(0, 100))[0])
++    sp, tg = plate.resize((w, h)), target.resize((w, h))
++    target_h = hist(tg)
++    dist = lambda g: float(np.abs(hist(curve(sp, g) if abs(g - 1.0) > 1e-6 else sp) - target_h).sum())
++    best = float(min(np.arange(0.7, 1.81, 0.05), key=dist))
++    toned = plate if abs(best - 1.0) < 1e-6 else curve(plate, best)
++    med = lambda im: float(np.median(lab(im.resize((w, h)))[..., 0][keep]))
++    ok = TONE_GUARD[0] - 1e-9 <= best <= TONE_GUARD[1] + 1e-9
++    info = {"gamma": round(best, 2), "method": "bg", "pad": pad, "bg_frac": round(float(keep.mean()), 4),
++            "tone_before": round(dist(1.0), 4), "tone_after": round(dist(best), 4),
++            "bg_dL": round(abs(med(toned) - med(target)), 2), "bg_dL_before": round(abs(med(plate) - med(target)), 2),
++            "guard": list(TONE_GUARD), "tone_guard": "pass" if ok else "fail"}
++    return toned, info
++
++
+ def tone_layer(full: Image.Image, under: Image.Image, p3im: Image.Image, box):
+     """Gamma for a full-canvas RGBA layer: chosen on (layer over what is beneath it) cropped to the P3 character box vs
+     the same P3 crop, so transparent pixels don't skew the histogram; applied to the layer's RGB only."""
+@@ -130,10 +167,10 @@ def tone_layer(full: Image.Image, under: Image.Image, p3im: Image.Image, box):
+     return out, info
+ 
+ 
+-def cmd_compose(out):
++def cmd_compose(out, tone="full", cdir="compose"):
+     from judge import Judge
+     J = Judge(LOOP_JUDGE)
+-    (out / "compose").mkdir(exist_ok=True)
++    (out / cdir).mkdir(exist_ok=True)
+     p3 = J.locate(P3)
+     log({"event": "locate", "image": str(P3.relative_to(ROOT)), "judge": LOOP_JUDGE, **p3}, out)
+     tgt = {c["label"]: c for c in p3["chars"]}
+@@ -143,7 +180,7 @@ def cmd_compose(out):
+         L = Image.open(lp).convert("RGBA")
+         flat = Image.new("RGB", L.size, (150, 150, 150))
+         flat.paste(L, (0, 0), L)
+-        fp = out / "compose" / f"layer-{who}-on-grey.png"
++        fp = out / cdir / f"layer-{who}-on-grey.png"
+         flat.save(fp)
+         loc = J.locate(fp)
+         log({"event": "locate", "image": str(fp.relative_to(ROOT)), "judge": LOOP_JUDGE, **loc}, out)
+@@ -181,7 +218,10 @@ def cmd_compose(out):
+     del J
+     free()
+     for pp in sorted((out / "plates").glob("plate-*.png")):
+-        plate, pinfo = __import__("iterate").tone_to(Image.open(pp).convert("RGB"), p3im)
++        if tone == "bg":
++            plate, pinfo = tone_bg(Image.open(pp).convert("RGB"), p3im, [c["box"] for c in p3["chars"]])
++        else:
++            plate, pinfo = __import__("iterate").tone_to(Image.open(pp).convert("RGB"), p3im)
+         canvas = plate.convert("RGBA")
+         manifest = {"plate": str(pp.relative_to(ROOT)), "plate_tone": pinfo, "plate_props": plate_props[pp.name],
+                     "plate_dup_props": [o for o, n in plate_props[pp.name].items() if n], "layers": []}
+@@ -194,14 +234,14 @@ def cmd_compose(out):
+             # v1 used tone_layer (gamma on the P3 character box): pinned at the 1.8 limit for every layer -> near-black
+             # characters (the box crop is dominated by P3's darker wall). Layers come from the same 4B+A5 style: no tone.
+             linfo = {"gamma": 1.0, "note": "layer tone off (v1 gamma pinned at 1.8, archived in v1-gamma-bug/)"}
+-            lpath = out / "compose" / f"{pp.stem}__{who}-rgba.png"
++            lpath = out / cdir / f"{pp.stem}__{who}-rgba.png"
+             full.save(lpath)
+             canvas = Image.alpha_composite(canvas, full)
+             manifest["layers"].append({"id": who, "rgba": str(lpath.relative_to(ROOT)), "tone": linfo, **P})
+-        cp = out / "compose" / f"{pp.stem}__none.png"
++        cp = out / cdir / f"{pp.stem}__none.png"
+         canvas.convert("RGB").save(cp)
+-        (out / "compose" / f"{pp.stem}__layers.json").write_text(json.dumps(manifest, indent=2))
+-        log({"event": "compose", "image": str(cp.relative_to(ROOT)), "manifest": manifest}, out)
++        (out / cdir / f"{pp.stem}__layers.json").write_text(json.dumps(manifest, indent=2))
++        log({"event": "compose", "tone": tone, "image": str(cp.relative_to(ROOT)), "manifest": manifest}, out)
+ 
+ 
+ HARM = ("Clean up this pencil comic panel so it reads as one drawing: blend the edges where the characters meet the "
+@@ -259,15 +299,19 @@ def cmd_harmonize(out):
+                  "max_abs_diff_outside_mask": md}, out)
+ 
+ 
+-def cmd_sheet(out):
+-    items = sorted(str(p.relative_to(ROOT)) for k in ("none", "band", "wide") for p in (out / "compose").glob(f"*__{k}.png"))
++def cmd_sheet(out, cdir="compose", with_dirs=()):
++    if cdir == "compose" and not with_dirs:  # Phase 1 / S2 behaviour, unchanged
++        items = sorted(str(p.relative_to(ROOT)) for k in ("none", "band", "wide") for p in (out / "compose").glob(f"*__{k}.png"))
++    else:  # tone guard: only the plain __none composites of the new dir and of each comparison dir (Codex review 4)
++        items = sorted(str(p.relative_to(ROOT)) for d in (cdir, *with_dirs) for p in (out / d).glob("*__none.png"))
+     ctl = [ROOT / c for c in CONTROLS] if CONTROLS is not None else sorted((out / "controls").glob("*__tone.png"))
+     items += [str(P3.relative_to(ROOT))] + [str(p.relative_to(ROOT)) for p in ctl]
++    dst = out if (cdir == "compose" and not with_dirs) else out / cdir
+     rng = random.Random(20261215)
+     rng.shuffle(items)
+     key = {f"#{i + 1}": p for i, p in enumerate(items)}
+-    (out / "blind-key.json").write_text(json.dumps(key, indent=2))
+-    bd = out / "blind"
++    (dst / "blind-key.json").write_text(json.dumps(key, indent=2))
++    bd = dst / "blind"
+     bd.mkdir(exist_ok=True)
+     for k, p in key.items():
+         Image.open(ROOT / p).convert("RGB").save(bd / f"{k[1:].zfill(2)}.png")
+@@ -281,8 +325,8 @@ def cmd_sheet(out):
+         x, y = (i % cols) * (tw + 8), (i // cols) * (th + 26)
+         sh.paste(im, (x, y + 22))
+         d.text((x + 4, y + 4), k, fill="black")
+-    sh.save(out / "blind-sheet.png")
+-    print(f"[phase1] blind sheet {out / 'blind-sheet.png'} ({len(items)} images)")
++    sh.save(dst / "blind-sheet.png")
++    print(f"[phase1] blind sheet {dst / 'blind-sheet.png'} ({len(items)} images)")
+ 
+ 
+ def load_scene(path: Path):
+@@ -308,13 +352,21 @@ def main():
+     ap.add_argument("cmd", choices=["flux3", "plates4b", "compose", "harmonize", "sheet"])
+     ap.add_argument("--out", required=True)
+     ap.add_argument("--scene", help="scene YAML (second scene); default = P3")
++    ap.add_argument("--tone", choices=["full", "bg"], default="full", help="compose: plate tone on the whole image or background only")
++    ap.add_argument("--compose-dir", default="compose")
++    ap.add_argument("--with", dest="with_dirs", nargs="*", default=[], help="sheet: comparison compose dirs (their __none)")
+     a = ap.parse_args()
+     if a.scene:
+         load_scene(Path(a.scene))
+     out = Path(a.out).resolve()
+     out.mkdir(parents=True, exist_ok=True)
+     print(f"[phase1] judge model: {LOOP_JUDGE}; layers: {LAYERS}", flush=True)
+-    globals()["cmd_" + a.cmd](out)
++    if a.cmd == "compose":
++        cmd_compose(out, a.tone, a.compose_dir)
++    elif a.cmd == "sheet":
++        cmd_sheet(out, a.compose_dir, a.with_dirs)
++    else:
++        globals()["cmd_" + a.cmd](out)
+ 
+ 
+ if __name__ == "__main__":

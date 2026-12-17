@@ -1,0 +1,13 @@
+AGREE WITH CHANGES
+
+1. The quoted gammas match the manifests: P3 flux3 1.60/1.45 and 4b 1.25/0.85; S2 flux3 0.95/1.60. The cited labels also match the files. Anuj’s “looked fine” is sheet-level only, so it cannot distinguish individual composites from controls.
+
+2. Excluding the padded judge boxes is a reasonable first pass. The chair in S2 is inside the dragon’s box, so it is excluded too. Keep the same mask on plate and target, at the same resolution, and record the padding. `tone_hist` resizes to a square, so use the same histogram procedure for both masked images. **Question 1:** I would not separately mask props for this experiment; that would add a subjective mask rule. If props outside the judge boxes are present, report that as a limitation.
+
+3. **Question 2:** The 0.80–1.25 bounds are defensible as a pre-registered guard, but they are policy limits rather than validated thresholds. The existing gamma values motivate checking this range, but don’t establish it as an optimal cutoff. Report the selected gamma, pass/fail, and background lightness distance separately; a gamma inside the range does not by itself establish a good match.
+
+4. The plan’s CLI changes are not implemented yet: `compose` currently writes to `out/compose`, `sheet` only reads from that directory, and neither accepts the proposed `--tone`, `--compose-dir`, or `--with` options. Add those options and explicitly select only the intended `__none` images for this comparison; current `cmd_sheet` includes `none`, `band`, and `wide` composites.
+
+5. Mixing old and new images on one sheet is useful for paired comparison, provided each plate’s versions are clearly mapped after labeling and identical pairs are reported as ties. **Question 3:** Use one mixed sheet with fixed shuffle, but don’t count identical pairs as independent evidence. With only four P3 plates and two S2 plates, the experiment can reveal per-plate changes, but its aggregate pass condition is weak evidence. Report paired results per plate and separate photographic 4b style failures from tone outcomes.
+
+6. The proposed manifest additions appear downstream-compatible if `plate_tone.gamma` remains present and continues to mean the gamma applied to the whole plate. `layer_move` and `check_layer_exact.py` both rebuild the base from the original plate plus that gamma, then composite the RGBA layers. Keep the new method, padding, and guard fields alongside it; don’t change the gamma field’s meaning.

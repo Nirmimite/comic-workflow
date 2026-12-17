@@ -156,3 +156,35 @@ opening blind-key.json; notes/figures/layers-s2-phase2-labels.jsonl.
   - v2 re-labels of S2 steps 2 and 5 are not blind.
 - Codex verification (notes/codex-review-layers-s2-results.md): counts confirmed after 2 wording corrections
   (applied); it re-ran the exactness check: 0 for all 9 v2 candidates.
+
+## Plate tone guard (2026-12-17; plan notes/plan-layers-tone-guard.md, Codex-reviewed)
+Plate gamma chosen on the background only (pixels outside the target's judge character boxes + 0.02, same mask on
+plate and target) instead of the whole image. Pre-registered guard 0.80 ≤ gamma ≤ 1.25. Layers, placement and plates
+unchanged (placement identical in all 6 manifests, checked). Composites in `runs/<scene>/compose-tg/`; one blind sheet
+per scene mixing new + old `__none` composites + 3 controls (`compose-tg/blind-sheet.png`). Labels:
+`notes/figures/layers-tone-guard-labels.jsonl` (claude-visual, labelled before the key; partial blinding).
+
+| scene | plate | old gamma (whole image) | new gamma (background) | guard | old coherent | new coherent | max px diff |
+|---|---|---|---|---|---|---|---|
+| P3 | flux3 s1 | 1.60 | 1.45 | fail | yes (mild pasted) | yes (mild pasted, lighter) | 9 |
+| P3 | flux3 s2 | 1.45 | 1.20 | pass | yes (mild pasted) | yes (mild pasted, lighter) | 18 |
+| P3 | 4b s1 | 1.25 | 1.10 | pass | no (photographic) | no (photographic) | 12 |
+| P3 | 4b s2 | 0.85 | 0.75 | fail | no (photographic) | no (photographic) | 12 |
+| S2 | flux3 s1 | 0.95 | 0.95 | pass | yes | yes (identical image: tie) | 0 |
+| S2 | flux3 s2 | 1.60 | 1.35 | fail | **no** (wall darker/scratchier) | **yes** | 16 |
+
+- Controls 6/6 coherent (3 per scene).
+- Background tone: coherent 4/6 vs whole-image 3/6. The one change is S2 flux3 s2 (not → coherent), the plate that
+  motivated this step. P3: same verdicts, new walls lighter. 4b plates fail on style, not tone. 6 plates, one tie:
+  weak evidence, reported per plate.
+- **The guard does not work as pre-registered.** It failed 3 plates: two that I labelled coherent (P3 flux3 s1 at 1.45,
+  S2 flux3 s2 at 1.35) and one photographic 4b plate (for the wrong reason). It passed the photographic 4b s1. So
+  0.80–1.25 would have dropped the plate this step fixed. Not adopted as a drop rule; the bounds are not re-tuned post
+  hoc on these 6 plates.
+- `bg_dL` (median background lightness gap after toning) is not a coherence signal either: S2 flux3 s2 got worse on it
+  (1.61 → 3.13) while the image went from pasted to coherent; the histogram match, not the median, drove the change.
+- Adopted: `--tone bg` for future layered composites. The guard stays logged (diagnostic only).
+- Anuj's "looked fine" on the P3 Phase 1 sheet is sheet-level (notes/figures/layers-phase1-anuj.jsonl); my labels were
+  6/15 there. Not resolved.
+- Codex results check (notes/codex-review-layers-tone-guard-results.md): every number and claim matched the files,
+  judge = LOOP_JUDGE. The verdict line says CORRECTIONS but no correction is listed ("no correction needed").

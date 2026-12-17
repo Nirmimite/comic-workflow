@@ -1,0 +1,5 @@
+AGREE WITH CHANGES
+
+1. `tone_bg` uses the same masked 32-bin Lab L histogram procedure for the plate and target, and the judge boxes are handled as `[x0, y0, x1, y1]` fractions with padding. However, it preserves the image aspect ratio after downsampling to 256 px wide, while `tone_hist` resizes to 256×256. Reconcile this with the agreed procedure: either match `tone_hist`’s square resize for both masked images or document why the masked comparison intentionally uses aspect-preserving samples.
+
+The gamma grid, guard bounds and fail flag are consistent with the plan. `plate_tone.gamma` remains the whole-plate gamma expected by `iterate.py`’s layer moves and `check_layer_exact.py`; the default `--tone full` and `--compose-dir compose` preserve existing behavior. The sheet selects only `__none` composites for the comparison, uses the scene controls (`out/controls/*__tone.png` for P3), and writes the new sheet under the selected compose directory.
