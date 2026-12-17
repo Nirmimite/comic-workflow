@@ -188,3 +188,75 @@ per scene mixing new + old `__none` composites + 3 controls (`compose-tg/blind-s
   6/15 there. Not resolved.
 - Codex results check (notes/codex-review-layers-tone-guard-results.md): every number and claim matched the files,
   judge = LOOP_JUDGE. The verdict line says CORRECTIONS but no correction is listed ("no correction needed").
+
+## Phase 3 v1: layer-local removals and expressions (2026-12-17; plan notes/plan-layers-phase3.md, Codex-reviewed)
+Same starts as Phase 2. Layers arm: removal = recomposite without the layer (1 deterministic candidate); expression =
+4B + A5 edit of the layer's green-key source, restored to the layer's head box + 0.03 (feathered); gesture (S2,
+exploratory) = whole layer. Blend arm = the current loop (whole-panel edit + restore). Labels:
+`notes/figures/layers-phase3-labels.jsonl` (claude-visual, blind per-step sheets, written before the key; arm,
+judge and no-op flag added after). Exactness: 24/24 layer candidates equal their recomposite, max diff vs start
+outside the logged region 0 (`runs/layers/phase3/*/exactness.log`).
+
+| step | P3 layers | P3 blend | S2 layers | S2 blend |
+|---|---|---|---|---|
+| remove the panda | 1/1 | 0/4 (faceless/headless panda) | 1/1 | 2/4 (frame marks, wash) |
+| remove the dragon | 1/1 (chair goes too) | 2/4 (empty chair kept; smudge, invented drawer) | 1/1 (chair goes too) | 1/4 (doubled chair, ghost whisker, headless body) |
+| make the panda smile | 4/4 | 4/4 | 2/4 (ears washed grey) | 4/4 |
+| make the dragon look surprised | 1/4 (paler, 2 not surprised) | 3/4 | 0/4 (all washed pale) | 2/4 |
+| point up at the screen (S2, exploratory) | – | – | 0/4 (pale, expression changed) | 0/4 (expression changed / not up) |
+
+- Removals: layers 4/4 (one deterministic candidate each) vs blend 5/16 per candidate, 3/4 steps with ≥1 good.
+  Removing a character with the layer also removes its baked props (chairs, P3 laptop); the blend arm's empty chair is
+  arguably the better reading for "remove the dragon".
+- Expressions: layers 7/16 vs blend 13/16. **Layers lose.** 7 of the 9 layer failures are a pale, washed figure.
+  Cause found after unblinding: the edit is tone-matched (`tone_to`) to the WHOLE green-key source, which is mostly
+  key; on S2 it picked gamma 0.70–0.85 (lightening) for every surprised edit. The character pixels are not what is
+  matched. The other 2 failures did not read as surprised.
+- Gesture: 0/4 vs 0/4. Both arms point up (layers 4/4, blend 3/4) but change the panda's expression; layers also wash.
+- The pre-registered no-op flag fired on none (mean ΔL 7.3–19.7); every candidate did change, so it is untested on
+  a real no-op.
+- Judge: passed 0/20 removals in either arm, including the 9 I labelled good. The loop's checks expect both
+  characters (flag "characters panda=0"), identity of the removed character (id_drop 0.4–0.74) and no lost objects,
+  so **the loop cannot accept a character removal at all**. On expressions it passed the 3 P3 layer candidates that
+  were not surprised and failed all 8 S2 surprised candidates (2 good blend).
+
+## Phase 3 v2: character-pixel tone for layer edits (2026-12-17; plan notes/plan-layers-phase3.md "v2", Codex-reviewed)
+**Post hoc** (fixes chosen after v1 results) and **partially blind** (new shuffle, but I had seen every blend candidate
+in v1). Layers arm re-run with the same seeds and the same expression prompts, so for expressions the only change is
+the tone rule: gamma chosen on character pixels inside the edit region, scored after chroma_matte (v1: whole green-key
+image). Gesture also gets "Keep the face and facial expression exactly unchanged." Blend candidates are the v1 files.
+Labels: `notes/figures/layers-phase3-v2-labels.jsonl`. Exactness: 24/24, outside-region max diff 0
+(`runs/layers/phase3/*/exactness-v2.log`).
+
+- Tone: the v1 rule picked gamma 0.70–0.85 for 19/20 edits; the character rule picks 1.0–1.45 for all 20 (the edits
+  were not darker than the source; the key dominated the v1 histogram). Logged per candidate (`tone.edit_tone`).
+
+| step | P3 layers v1 → v2 | P3 blend (v2 relabel) | S2 layers v1 → v2 | S2 blend (v2 relabel) |
+|---|---|---|---|---|
+| make the panda smile | 4/4 → 4/4 | 4/4 | 2/4 → **4/4** | 4/4 |
+| make the dragon look surprised | 1/4 → 1/4 | 4/4 | 0/4 → **3/4** | 3/4 |
+| point up at the screen | – | – | 0/4 → 1/4 | 0/4 |
+
+- Expressions: layers 7/16 → **12/16**; blend 13/16 (v1 labels) / 15/16 (v2 relabel). The washed-pale failure is
+  gone on S2 (0/12 pale) and on the S2 panda. Layers still trail on P3 "surprised": 2 seeds give a non-surprised face
+  (amused side glance, worried) — the same raw edits as v1, so a prompt/seed issue, not tone — and seed 103 still
+  looks paler (gamma 1.15; the editor redrew the dragon's shading lighter inside the large P3 head region).
+- Gate (layers ≥ blend per kind): **not met for expressions** (12 vs 13–15). Met for removals (v1: 4/4 vs 5/16).
+- Gesture: layers 1/4 (one keeps the happy face) vs blend 0/4; the face clause helped little (3/4 still change mood).
+- Rater consistency: blend candidates relabelled blind in v2 agree with my v1 labels on 18/20; the 2 flips are both
+  "surprised" calls (P3 s104, S2 s101), so "surprised" counts carry ±1–2 of rater noise.
+- Judge on v2: passed 3/4 P3 layer "surprised" candidates I labelled bad, and failed 2/3 good S2 layer ones.
+
+### Removal-aware re-score (offline, `scripts/rescore_removals.py`, LOOP_JUDGE; `runs/layers/phase3/removal-rescore.jsonl`)
+The 20 v1 removal candidates re-scored with the loop's own judge calls, changed only where a removal makes them wrong
+(flags for the remaining character, identity of the remaining one, lost objects ignored when their start box lies
+inside the removed character's start box + 0.03; fail closed otherwise). Against my labels (9 good, 11 bad):
+- with the loop's "any other change?" question: passes 1/20, and it is a bad one (P3 blend: faceless panda head left).
+- without it: passes 17/20 = 7/9 good and 10/11 bad. The judge's own "request satisfied" check passes faceless and
+  headless leftovers; the remaining-character identity drop is ≤ 0.03 everywhere, so it cannot discriminate either.
+- The two good layer removals it still fails lose a baked prop (P3 laptop, S2 chair) whose start box is not inside
+  the character's box.
+**Conclusion: no removal-aware rule built from these judge calls separates good from bad removals.** The loop is not
+changed; character removals stay human-reviewed (the layer removal itself is exact and deterministic).
+- Codex results check (notes/codex-review-layers-phase3-results.md): VERIFIED — all counts, gammas, exactness, judge
+  model (LOOP_JUDGE in all 6 runs + rescore), test-retest 18/20 and the conclusions; no diff bug found.

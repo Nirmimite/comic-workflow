@@ -924,3 +924,17 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   flip is the S2 plate that looked pasted (gamma 1.6 → 1.35). Placement unchanged; one plate identical (tie).
 - The pre-registered guard (0.80–1.25) would have dropped that very plate and another coherent one: kept as a logged
   diagnostic, not re-tuned on 6 plates. Codex reviewed plan, diff and results.
+
+## 2026-12-17 — layered panels Phase 3 (removals, expressions, one gesture)
+- Removing a character by dropping its layer: 4/4 good, exact, deterministic. Blend (current loop): 5/16, with
+  faceless/headless leftovers and doubled chairs. Catch: the layer carries its props, so "remove the dragon" also
+  removes his chair; blend's empty chair is arguably the better reading.
+- Expressions on a layer lost at first (7/16 vs 13/16). Most failures were a washed-out figure: the edit was tone-
+  matched to the whole green-key image, which is mostly key, so it was lightened every time (gamma 0.70–0.85).
+  Matching on the character's own pixels (post hoc v2) fixed the wash: 12/16. Blend still edges it (13–15/16),
+  mostly on P3 "surprised" where two seeds just don't read as surprised.
+- The judge cannot score a character removal: its checks expect both characters. A removal-aware offline re-score
+  with the same judge calls passes either 1/20 (a bad one) or 17/20 (7 good, 10 bad). No loop change; removals stay
+  human-reviewed. Judge also passed P3 "surprised" layer edits I labelled not surprised.
+- My own labels: relabelling the 20 blend candidates blind gave 18/20 agreement; "surprised" calls are the noisy ones.
+- Codex reviewed plan, diffs and results at each step (verified, no corrections on the results).

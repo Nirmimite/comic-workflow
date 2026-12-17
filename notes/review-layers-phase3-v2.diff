@@ -1,0 +1,208 @@
+diff --git a/scripts/iterate.py b/scripts/iterate.py
+index 94dd5be..fa3806b 100644
+--- a/scripts/iterate.py
++++ b/scripts/iterate.py
+@@ -340,6 +340,114 @@ class Tools:
+         self.tone_log[str(out)] = info
+         return round(time.time() - t, 2)
+ 
++    def layer_edit(self, src: Path, who: str, instr: str, kind: str, seed: int, out: Path):
++        """Layered panels Phase 3 (notes/plan-layers-phase3.md, Codex-reviewed): a removal or an expression / gesture
++        edit of ONE character layer. remove = recomposite without the layer (its baked props go with it). expression /
++        gesture = one 4B + A5 edit of the layer's green-key source, tone_to back, chroma_matte, then the new layer is
++        the original outside a region (expression: the layer's judge head box + 0.03, feathered; gesture: the whole
++        layer), mixed premultiplied on RGB + alpha, placed with the manifest's scale/x/y and recomposited. Outside the
++        logged panel region the candidate equals the start composite (checked by check_layer_exact.py)."""
++        import numpy as np
++        from PIL import ImageFilter
++        from tone_match import curve, lab
++        man = self.layers
++        if Path(src).resolve() != Path(self.layers_start).resolve():
++            raise SystemExit("layers mode: src must be the manifest's start composite (no chaining yet)")
++        t = time.time()
++        plate = Image.open(man["plate"]).convert("RGB")
++        W, H = plate.size
++        g = man["plate_tone"]["gamma"]
++        canvas = (curve(plate, g) if abs(g - 1.0) > 1e-6 else plate).convert("RGBA")
++        L0 = next(L for L in man["layers"] if L["id"] == who)
++        info = {"method": "layers", "op": kind, "who": who}
++        edited = None
++        if kind == "remove":
++            ab = Image.open(L0["rgba"]).getchannel("A").getbbox()  # the placed layer of the start composite
++            reg_px = ab or (0, 0, 0, 0)
++        else:
++            lp = Path(L0["layer"])
++            srcg = lp.parent.parent / lp.name.replace("__layer.png", ".png")  # green-key generation the matte came from
++            assert srcg.exists(), srcg
++            gim = Image.open(srcg).convert("RGB")
++            v2 = getattr(self, "layer_edit_version", 1) >= 2
++            prompt = (f"{instr}. Keep {NAME[who]}'s identity, pose, body, outfit, size and position exactly unchanged. "
++                      + ("Keep the face and facial expression exactly unchanged. " if v2 and kind == "gesture" else "")
++                      + "Keep the plain flat green background. Same graphite pencil and ink style. No text.")
++            r = self.generator("edit4b").generate_image(seed=seed, prompt=prompt, image_paths=[str(srcg)],
++                                                        width=gim.width, height=gim.height, num_inference_steps=4)
++            from layers import chroma_matte
++            orig = Image.open(lp).convert("RGBA")
++            lw, lh = orig.size
++            sig = 0.015 * max(lw, lh)
++            if kind == "expression":
++                hb, m_ = L0["layer_head"], 0.03
++                box = (int(max(0, hb[0] - m_) * lw), int(max(0, hb[1] - m_) * lh),
++                       int(min(1, hb[2] + m_) * lw), int(min(1, hb[3] + m_) * lh))
++            else:
++                box = (0, 0, lw, lh)
++            raw = r.image.convert("RGB")
++            ed, tinfo = tone_to(raw, gim)  # v1 rule: whole green-key image (mostly key)
++            if v2:  # Phase 3 v2 (Codex-reviewed): gamma on CHARACTER pixels inside the region, scored after chroma_matte
++                ed, tinfo = char_tone(raw, gim, orig, box, chroma_matte, whole=tinfo)
++            ed.save(out.with_name(out.stem + "__green.png"))
++            _, ed_layer, mst = chroma_matte(ed)
++            assert orig.size == ed_layer.size, (orig.size, ed_layer.size)
++            if kind == "expression":
++                mk = Image.new("L", orig.size, 0)
++                ImageDraw.Draw(mk).rectangle(box, fill=255)
++                m = np.asarray(mk.filter(ImageFilter.GaussianBlur(sig))).astype(np.float32) / 255.0
++                ext = (max(0, box[0] - 4 * sig), max(0, box[1] - 4 * sig), min(lw, box[2] + 4 * sig), min(lh, box[3] + 4 * sig))
++            else:
++                m = np.ones((lh, lw), np.float32)
++                ext = box
++            o, e = np.asarray(orig).astype(np.float32) / 255.0, np.asarray(ed_layer).astype(np.float32) / 255.0
++            a_ = o[..., 3] * (1 - m) + e[..., 3] * m  # premultiplied mix: transparent pixels' grey must not bleed in
++            pm = o[..., :3] * o[..., 3:] * (1 - m[..., None]) + e[..., :3] * e[..., 3:] * m[..., None]
++            rgb = np.where(a_[..., None] > 1e-6, pm / np.maximum(a_[..., None], 1e-6), 0)
++            new = np.dstack([rgb, a_])
++            edited = Image.fromarray((np.clip(new, 0, 1) * 255).round().astype(np.uint8), "RGBA")
++            ep = out.with_name(out.stem + f"__{who}-layer.png")
++            edited.save(ep)
++            # no-op metric (pre-registered 2.0): alpha-weighted mean |dL| inside the hard region, original layer vs the
++            # pure edited layer (not the feather-mixed one: Codex diff review 2)
++            bx = (slice(box[1], box[3]), slice(box[0], box[2]))
++            w8 = np.maximum(o[..., 3], e[..., 3])[bx]
++            dl = np.abs(lab(orig.convert("RGB"))[..., 0] - lab(ed_layer.convert("RGB"))[..., 0])[bx]
++            dL = float((dl * w8).sum() / max(w8.sum(), 1e-6))
++            info.update({"edit_tone": tinfo, "matte": mst, "layer_region": list(box), "mean_dL": round(dL, 2),
++                         "noop": dL < 2.0, "alpha_ratio_in_region": round(float(a_[bx].sum() / max(o[..., 3][bx].sum(), 1e-6)), 4),
++                         "edited_layer": str(ep), "green": str(out.with_name(out.stem + "__green.png"))})
++            sc_ = L0["scale"]
++            reg_px = (L0["x"] + ext[0] * sc_, L0["y"] + ext[1] * sc_, L0["x"] + ext[2] * sc_, L0["y"] + ext[3] * sc_)
++        placed = []
++        for L in sorted(man["layers"], key=lambda L: L["z"]):
++            if kind == "remove" and L["id"] == who:
++                continue
++            src_l = edited if (edited is not None and L["id"] == who) else Image.open(L["layer"]).convert("RGBA")
++            s_ = L["scale"]
++            src_l = src_l.resize((max(1, int(src_l.width * s_)), max(1, int(src_l.height * s_))), Image.LANCZOS)
++            x0, y0 = int(L["x"]), int(L["y"])
++            full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
++            cx0, cy0 = max(0, -x0), max(0, -y0)
++            full.paste(src_l.crop((cx0, cy0, min(src_l.width, W - x0), min(src_l.height, H - y0))), (x0 + cx0, y0 + cy0))
++            fp = out.with_name(out.stem + f"__{L['id']}-rgba.png")
++            full.save(fp)
++            placed.append({"id": L["id"], "rgba": str(fp), "scale": s_, "x": x0, "y": y0, "z": L["z"]})
++            canvas = Image.alpha_composite(canvas, full)
++        comp = canvas.convert("RGB")
++        comp.save(out)
++        d = np.abs(np.asarray(comp).astype(int) - np.asarray(Image.open(src).convert("RGB")).astype(int)).max(2)
++        ys, xs = np.nonzero(d)
++        region = [max(0, reg_px[0] - 1) / W, max(0, reg_px[1] - 1) / H, min(W, reg_px[2] + 1) / W, min(H, reg_px[3] + 1) / H]
++        info.update({"placed": placed, "region_panel": [round(v, 4) for v in region],
++                     "changed_bbox": [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if len(xs) else None})
++        if len(xs):  # restore region = changed pixels + 4 sigma of restore()'s feather (as layer_move) -> --restore no-op
++            mx_, my_ = 4 * 0.015 * max(W, H) / W, 4 * 0.015 * max(W, H) / H
++            self.seam_region[str(out)] = (max(0, xs.min() / W - mx_), max(0, ys.min() / H - my_),
++                                          min(1, (xs.max() + 1) / W + mx_), min(1, (ys.max() + 1) / H + my_))
++        self.tone_log[str(out)] = info
++        return round(time.time() - t, 2)
++
+     def crop_turn(self, src: Path, who: str, boxes: dict, side: str, seed: int, out: Path, rnd: int, instr: str):
+         """Turn one character by editing only its own region (4B + A5 edit on the crop + direction-matched profile
+         ref), then paste back with a feathered mask. Layout, the other character and the props stay untouched.
+@@ -559,6 +667,55 @@ def mentioned(obj: str, instr_low: str) -> bool:
+     return any(w in words or w.rstrip("s") in words or w + "s" in words for w in re.findall(r"[a-z]+", obj))
+ 
+ 
++GESTURE = ("point", "points", "pointing", "raise", "raises", "wave", "waves", "hand", "hands", "arm", "arms")
++
++
++def layer_op(instr: str, who):
++    """Phase 3 layer route (only with --move-method layers; parse() and the blend path are unchanged): 'remove' when
++    the instruction removes the named character itself, 'gesture' for point/raise/wave/hand/arm, 'expression' for EXPR
++    words, else None (falls through to the existing paths)."""
++    t = instr.lower()
++    if not who:
++        return None
++    if re.search(rf"\b(?:remove|delete|take away)\s+(?:the\s+)?{who}\b\s*$", t):
++        return "remove"
++    if any(re.search(rf"\b{w}\b", t) for w in GESTURE):
++        return "gesture"
++    if any(w in t for w in EXPR):
++        return "expression"
++    return None
++
++
++def char_tone(raw, src, orig_layer, box, chroma_matte, whole=None, n=512):
++    """Phase 3 v2: the gamma (tone_to's grid, tone_match.curve) whose CHARACTER pixels inside `box` (layer px) best match
++    the source's: Lab-L histograms (32 bins) over (box & source-layer alpha > 0.5) in the source vs (box & alpha > 0.5
++    of chroma_matte(curve(raw, g))) for each g, on n-px copies. Returns the full-size toned raw edit and info."""
++    import numpy as np
++    from tone_match import curve, lab
++    W0, H0 = raw.size
++    s = n / max(W0, H0)
++    w, h = max(1, round(W0 * s)), max(1, round(H0 * s))
++    R = np.zeros((h, w), bool)
++    x0, y0 = min(w, max(0, int(box[0] * s))), min(h, max(0, int(box[1] * s)))
++    x1, y1 = min(w, max(0, int(np.ceil(box[2] * s)))), min(h, max(0, int(np.ceil(box[3] * s))))
++    R[y0:y1, x0:x1] = True
++    assert R.any(), box  # empty region after clamping (Codex v2 diff review 1)
++    ss = src.resize((w, h))  # source side through the same chroma_matte as the candidates (Codex v2 diff review 2)
++    sa = np.asarray(chroma_matte(ss)[0]) > 127
++    hist = lambda v: (lambda c: c / max(c.sum(), 1))(np.histogram(v, bins=32, range=(0, 100))[0])
++    target = hist(lab(ss)[..., 0][R & sa])
++    rs = raw.resize((w, h))
++
++    def dist(g):
++        c = rs if abs(g - 1.0) < 1e-6 else curve(rs, g)
++        a = np.asarray(chroma_matte(c)[0]) > 127
++        return float(np.abs(hist(lab(c)[..., 0][R & a]) - target).sum())
++    best = float(min(np.arange(0.7, 1.81, 0.05), key=dist))
++    info = {"gamma": round(best, 2), "method": "char", "tone_before": round(dist(1.0), 4), "tone_after": round(dist(best), 4),
++            "char_px_src": int((R & sa).sum()), "whole_image_rule": whole}
++    return (raw if abs(best - 1.0) < 1e-6 else curve(raw, best)), info
++
++
+ def tone_to(img, ref):
+     """Gamma (tone_match.curve, paper range protected) that brings img's lightness histogram closest to ref's."""
+     import numpy as np
+@@ -604,9 +761,14 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
+     res = []
+     duo = len(chars) > 1
+     src_boxes = T.boxes(src)[0] if (duo or who or step["kind"] in ("scale", "face")) else {}
++    lop = layer_op(instr, who) if move_method == "layers" and step["kind"] == "edit" else None
+     for sd in seeds:
+         p = out / f"r{rnd}-{step['i']}-s{sd}.png"
+-        if step["kind"] in ("scale", "zoom", "move") and duo and who in src_boxes:
++        if lop == "remove" and sd != seeds[0]:
++            continue  # deterministic: one candidate (Codex: reported separately from blend's stochastic candidates)
++        if lop:
++            dt = T.layer_edit(src, who, instr, lop, sd, p)
++        elif step["kind"] in ("scale", "zoom", "move") and duo and who in src_boxes:
+             f = step.get("factor", 1.0) if step["kind"] != "scale" else step["factor"] ** (1 + 0.15 * (rnd - 1))
+             dx = 0.0 if step["kind"] != "move" else (-0.08 if step["side"] == "left" else 0.08) * (1 + 0.5 * (rnd - 1))
+             sc = f if step["kind"] != "move" else 1.0
+@@ -749,6 +911,8 @@ def main():
+                     help="paste the start image back outside the instruction's region (composites, expression edits)")
+     ap.add_argument("--layers", help="layers mode: Phase 1 manifest (*__layers.json); --start must be its __none.png")
+     ap.add_argument("--layer-harmonize", default="none", choices=["none", "band"])
++    ap.add_argument("--layer-edit-version", type=int, default=1, choices=[1, 2],
++                    help="Phase 3 layer edits: 1 = v1 (whole-image tone), 2 = character-pixel tone + gesture keeps the face")
+     ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste", "remove-matte", "layers"],
+                     help="two-shot move/resize: cut+flat fill+panel blend (trial 4) or removal plate + paste + band blend")
+     ap.add_argument("--independent", action="store_true",
+@@ -760,6 +924,7 @@ def main():
+     T = Tools(a.judge)
+     T.layers, T.layer_harmonize = (json.loads(Path(a.layers).read_text()) if a.layers else None), a.layer_harmonize
+     T.layers_start = a.start
++    T.layer_edit_version = a.layer_edit_version
+     if a.move_method == "layers" and not a.layers:
+         raise SystemExit("--move-method layers needs --layers")
+     print(f"[gen] load_s: {T.judge.load_s} judge={a.judge}", flush=True)
