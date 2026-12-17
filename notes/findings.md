@@ -52,9 +52,10 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
 ## Production: 007 "LGTM" redo (journal 2026-12-14)
 - `scripts/make_panel.py`: singles → 4B + A5 + 2 refs; two-shots → FLUX 3 + refs + bbox. Outpaint for balloon room;
   tone v3 (gamma, paper protected). Lettered with the compositor's assets via `scripts/letter_page.py` (auto balloon
-  placement from judge boxes). Latest: `notes/figures/007-local-lettered-v3.png`. Every pixel local.
-- Open: panel-2 tail long; mug/book/poster labels and sticky note missing; whiteboard DEPLOY row hidden by the panda.
-  Not yet compared blind against the original.
+  placement from judge boxes). Latest: `notes/figures/007-local-lettered-v4.png` (adds the mug labels, sticky note
+  and DEPLOY row; placement identical to v3). Every pixel local.
+- Open: panel-2 tail long; book spines, poster, p3 books and p4 mug have no matching prop in our art; whiteboard text
+  small. Not yet compared blind against the original.
 
 ## Local judge (journal 2026-12-14; `notes/figures/judge-bakeoff.md`)
 | model | s/img | peak GB | parse | false alarm (published) | catch (cloud-flagged) | L/R locate |

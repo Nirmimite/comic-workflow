@@ -948,3 +948,12 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   Instead a fixed feature description in the editor prompt (`--expr-detail`): surprised 13/16 vs 7/16 without it
   (same seeds, one blind relabel of all arms), smile unchanged 16/16. Expressions stay on blend. The judge cannot
   score surprise (0/4 pass on a 4/4-good arm). Rater drift vs my Phase 3 labels noted.
+
+## 2026-12-17: findings.md; 007 lettering v4 (Codex-reviewed)
+- notes/findings.md written: a per-stage digest of this journal and notes/figures (Codex verified every number).
+- 007 v4 (`production/007-lettering-v4.yaml`, plan notes/plan-007-lettering-v4.md): the prop text of the published
+  page where our art has the prop: "DEBUG / SLEEP / REPEAT" mug (p1), "COMPOSE / DON'T / COMBAT" mug (p2), a sticky
+  note "FIND THE HALLUCINATED VARIABLE" on the code screen (p1), and the whiteboard's DEPLOY row (it was drawn in ink
+  over the panda's black ear, so it vanished; the board is now shorter). New `label` (ink multiplied onto the prop)
+  and `note` overlays in letter_page.py. Balloon placement byte-identical to v3. Not possible without new art: book
+  spines (our books show page edges), the poster (p2 has no wall), p3 books, p4 mug.

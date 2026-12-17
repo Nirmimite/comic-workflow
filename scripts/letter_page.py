@@ -10,6 +10,10 @@ drawn, so it is exact.
 Spec per panel (all geometry normalised to the panel):
   overlays:  - {type: screen, x, y, w, h, style: dark|light, title: str, lines: [str]}     # monospace, fills the box
              - {type: whiteboard, x, y, w, h, title: str, steps: [str], side: str}       # flowchart in ink
+             - {type: label, x, y, w, h, text: "A/B/C", rot: deg}   # ink printed on a prop (mug), multiplied
+             - {type: note, x, y, w, h, text: "A/B/C", rot: deg}    # sticky note: paper square + ink text
+             every overlay also accepts avoid: false (balloon placement ignores it) and avoid_box: [x, y, w, h]
+             (the box balloon placement avoids instead of x/y/w/h)
   balloons:  - {x, y, w, tx, ty, text, stack: bool, font_scale: float}            # manual placement
              - {speaker: panda|dragon, text, stack: bool, font_scale_max: float}  # automatic placement: the local
                judge locates the characters; the balloon may not cover any character or earlier balloon
@@ -354,6 +358,71 @@ def screen(page, o, ox, oy, pw, ph, ink):
     page.alpha_composite(layer.filter(ImageFilter.GaussianBlur(0.6 * S)))
 
 
+def _text_block(lines, w, h, bold=True, fill=(0, 0, 0, 255)):
+    """RGBA tile w x h with the lines centred, the largest Comic Neue size that fits (90% of w, 85% of h)."""
+    tile = Image.new("RGBA", (int(w), int(h)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tile)
+    fs = h * 0.85 / len(lines) / 1.15
+    while fs > 4 and max(font(bold, fs).getlength(ln) for ln in lines) > w * 0.9:
+        fs *= 0.95
+    f = font(bold, fs)
+    y = (h - len(lines) * fs * 1.15) / 2
+    for ln in lines:
+        d.text(((w - f.getlength(ln)) / 2, y), ln, font=f, fill=fill)
+        y += fs * 1.15
+    return tile
+
+
+def _clip_composite(dst, tile, x, y):
+    """alpha-composite tile onto dst at (x, y), clipped to dst (PIL refuses negative or overhanging offsets)."""
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(dst.width, x + tile.width), min(dst.height, y + tile.height)
+    if x1 > x0 and y1 > y0:
+        dst.alpha_composite(tile.crop((x0 - x, y0 - y, x1 - x, y1 - y)), (x0, y0))
+
+
+def in_panel(fn, page, o, ox, oy, pw, ph, ink):
+    """Run an overlay drawer on a crop of its panel and paste it back, so nothing reaches the gutter or page edge."""
+    panel = page.crop((ox, oy, ox + pw, oy + ph))
+    fn(panel, o, 0, 0, pw, ph, ink)
+    page.paste(panel, (ox, oy))
+
+
+def prop_label(page, o, ox, oy, pw, ph, ink):
+    """Words printed on a prop: ink, rotated, softened, multiplied onto the art (shading shows through)."""
+    x, y, w, h = ox + o["x"] * pw, oy + o["y"] * ph, o["w"] * pw, o["h"] * ph
+    tile = _text_block(o["text"].split("/"), w, h, fill=ink + (235,)).rotate(o.get("rot", 0), expand=True,
+                                                                              resample=Image.BICUBIC)
+    tile = tile.filter(ImageFilter.GaussianBlur(0.5 * S))
+    from PIL import ImageChops
+    bx, by = int(x + w / 2 - tile.width / 2), int(y + h / 2 - tile.height / 2)
+    x0, y0 = max(0, bx), max(0, by)
+    x1, y1 = min(page.width, bx + tile.width), min(page.height, by + tile.height)
+    if x1 <= x0 or y1 <= y0:
+        return
+    tile = tile.crop((x0 - bx, y0 - by, x1 - bx, y1 - by))
+    region = page.crop((x0, y0, x1, y1)).convert("RGB")
+    inked = ImageChops.multiply(region, Image.new("RGB", region.size, ink))
+    region.paste(inked, (0, 0), tile.split()[3])
+    page.paste(region.convert("RGBA"), (x0, y0))
+
+
+def sticky_note(page, o, ox, oy, pw, ph, ink):
+    """A pale paper note with a soft shadow and ink text, rotated a few degrees."""
+    x, y, w, h = ox + o["x"] * pw, oy + o["y"] * ph, o["w"] * pw, o["h"] * ph
+    m = int(0.15 * w)
+    tile = Image.new("RGBA", (int(w) + 2 * m, int(h) + 2 * m), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tile)
+    d.rectangle((m + 3 * S, m + 4 * S, m + w + 3 * S, m + h + 4 * S), fill=(0, 0, 0, 90))
+    tile = tile.filter(ImageFilter.GaussianBlur(3 * S))
+    d = ImageDraw.Draw(tile)
+    d.rectangle((m, m, m + w, m + h), fill=(238, 234, 222, 255), outline=ink + (255,), width=S)
+    tile.alpha_composite(_text_block(o["text"].split("/"), w * 0.92, h * 0.8, fill=ink + (255,)),
+                         (int(m + w * 0.04), int(m + h * 0.1)))
+    tile = tile.rotate(o.get("rot", 0), expand=True, resample=Image.BICUBIC).filter(ImageFilter.GaussianBlur(0.4 * S))
+    _clip_composite(page, tile, int(x + w / 2 - tile.width / 2), int(y + h / 2 - tile.height / 2))
+
+
 def whiteboard(d, o, ox, oy, pw, ph, ink):
     """Flowchart in ink: title, a column of steps joined by arrows (last step unboxed, like the original's 'deploy'),
     and a side box with a dashed feedback loop (the 'iterate' arrow)."""
@@ -437,6 +506,12 @@ def main():
                 screen(page, o, ox, oy, pw, ph, ink)
             elif o["type"] == "whiteboard":
                 whiteboard(ImageDraw.Draw(page), o, ox, oy, pw, ph, ink)
+            elif o["type"] == "label":
+                in_panel(prop_label, page, o, ox, oy, pw, ph, ink)
+            elif o["type"] == "note":
+                in_panel(sticky_note, page, o, ox, oy, pw, ph, ink)
+            else:
+                raise SystemExit(f"unknown overlay type {o['type']}")
         d = ImageDraw.Draw(page)
         chars = None
         taken = [(ox + c["x"] * pw, oy + c["y"] * ph, ox + (c["x"] + c["w"]) * pw, oy + (c["y"] + 0.35) * ph)
@@ -453,7 +528,9 @@ def main():
                     hc = {h["label"]: ((h["head"] or h["box"])[0] + (h["head"] or h["box"])[2]) / 2 for h in chars}
                     mid = (hc.get(spk[0], 0.3) + hc.get(spk[1], 0.7)) / 2
                     lane = (0.0, mid) if b["speaker"] == spk[0] else (mid, 1.0)
-                cost = auto_place(b, ox, oy, pw, ph, size, chars, pan.get("overlays", []), taken, lane)
+                avoid = [dict(zip("xywh", o["avoid_box"])) if o.get("avoid_box") else o
+                         for o in pan.get("overlays", []) if o.get("avoid", True)]
+                cost = auto_place(b, ox, oy, pw, ph, size, chars, avoid, taken, lane)
                 placed.append({"panel": i + 1, "speaker": b["speaker"], "cost": round(cost, 3),
                                **{k: round(b[k], 3) for k in ("x", "y", "w", "font_scale", "tx", "ty")},
                                "tail": b["tail_mode"]})

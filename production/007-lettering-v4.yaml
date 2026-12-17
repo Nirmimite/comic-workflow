@@ -1,0 +1,52 @@
+# 007 "LGTM" redo, lettering v2: stacked balloons like the published page, curved tails, and the text-bearing props
+# (PR list + code screens, "new paradigm" whiteboard, PR-approved screen) drawn as exact text. All words are copied from
+# the published page (comics/2026/05/007-lgtm/comic.png). Panels 1 and 4 are v2 art (viewer-facing screens); panel 1 outpainted at 0.68 for headroom.
+# v3: balloons are placed automatically (speaker:), using character boxes from the local judge (scripts/judge.py),
+# so no balloon covers a character. Overlays/captions keep manual geometry.
+# v4 (notes/plan-007-lettering-v4.md, Codex-reviewed): prop text from the published page (mug labels, sticky note) and
+# a shorter whiteboard so DEPLOY sits above the panda. New overlays have avoid: false and the whiteboard keeps its v3
+# box as avoid_box, so balloon placement is identical to v3.
+page: {width: 3072, height: 2048, gutter: 24, footer: 80}
+font_px: 46
+panels:
+  - art: runs/007-finish-v2b/tone/007v2-p1-panda-panics__s2__op-s1__tone.png
+    overlays:
+      - {type: screen, style: light, x: 0.672, y: 0.528, w: 0.134, h: 0.240, title: "PR: small refactor",
+         lines: ["Files changed: 99+", "Lines: +21,586 -13,102", "agent_executor_final_v3.ts", "contextResolverFixedFinal.ts",
+                 "tempStrategyAdapter.js", "dataHydratorImpl.final.ts", "authMiddleware_v3.actual.ts", "... and 94 more files"]}
+      - {type: screen, style: dark, x: 0.826, y: 0.497, w: 0.160, h: 0.325,
+         lines: ["8732 function processData(ctx) {", "8733   const data = hallucinate();", "8734   if (data?.isReal) {",
+                 "8735     return maybe(data.value);", "8736   } else {", "8737     return fallback();", "8738   }", "8739 }",
+                 "15238 }", "15231 const handler = async () => {", "15232 // ... agentic spaghetti ..."]}
+      - {type: label, avoid: false, x: 0.762, y: 0.910, w: 0.033, h: 0.068, rot: 0, text: "DEBUG/SLEEP/REPEAT"}
+      - {type: note, avoid: false, x: 0.905, y: 0.690, w: 0.080, h: 0.110, rot: -6, text: "FIND THE/HALLUCINATED/VARIABLE"}
+    balloons:
+      - {speaker: panda, stack: true,
+         text: "HOW ARE WE SUPPOSED TO DEBUG THIS?\nONE HALLUCINATED VARIABLE IN 20,000 LINES OF AGENTIC SPAGHETTI AND THE WHOLE BACKEND CATCHES FIRE."}
+  - art: runs/007-finish/tone/007-p2-dragon-disposable__s2__op-s1__tone.png
+    balloons:
+      - {speaker: dragon, stack: true,
+         text: "WHY ARE YOU TRYING TO READ IT?\nIT'S NOT A LEGACY MONOLITH.\nIT'S *DISPOSABLE.*"}
+    overlays:
+      - {type: label, avoid: false, x: 0.462, y: 0.655, w: 0.055, h: 0.085, rot: 0, text: "COMPOSE/DON'T/COMBAT"}
+  - art: runs/007-finish-v3/tone/007-p3-duo-new-paradigm__s1__op-s1__op-s1__tone.png
+    overlays:
+      - {type: whiteboard, x: 0.250, y: 0.430, w: 0.238, h: 0.195, avoid_box: [0.250, 0.430, 0.238, 0.254],
+         title: "NEW PARADIGM", side: "ITERATE",
+         steps: ["USER REQUEST|( INTENT )", "SYSTEM PROMPT|( INSTRUCTIONS )", "CODING AGENT|( GENERATE CODE )", "DEPLOY"]}
+    balloons:
+      - {speaker: panda, stack: true,
+         text: "DISPOSABLE?\nIT'S OUR *CORE BACKEND.*"}
+      - {speaker: dragon, stack: true,
+         text: "IF IT ACCUMULATES TOO MUCH DEBT OR BUGS OUT,\nWE DON'T REFACTOR.\nWE CHANGE THE *SYSTEM PROMPT* AND LET THE CODING AGENT BUILD IT *AGAIN* FROM SCRATCH."}
+  - art: runs/007-finish-v2/tone/007v2-p4-panda-lgtm__s2__op-s1__tone.png
+    overlays:
+      - {type: screen, style: dark, x: 0.300, y: 0.440, w: 0.235, h: 0.300, title: "✓ PR APPROVED",
+         lines: ["", "Lines changed: +21,586 -13,102", "Files changed: 99+", "", "        [ LGTM ]"]}
+    balloons:
+      - {speaker: panda, text: "LGTM."}
+    captions:
+      - {x: 0.58, y: 0.08, w: 0.38,
+         text: "THE CLEANEST ARCHITECTURE PATTERN IN THE AI ERA MAY SIMPLY BE:", big: "REGENERATE."}
+footer_left: "Dev Panda & Vibe Dragon  |  in the AI era"
+footer_right: "© 2026 Anuj Sadani"
