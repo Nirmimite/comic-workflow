@@ -938,3 +938,13 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   human-reviewed. Judge also passed P3 "surprised" layer edits I labelled not surprised.
 - My own labels: relabelling the 20 blend candidates blind gave 18/20 agreement; "surprised" calls are the noisy ones.
 - Codex reviewed plan, diffs and results at each step (verified, no corrections on the results).
+
+## 2026-12-17: loop route + expression detail prompt (Codex-verified)
+- Layer route wired into the loop (`--move-method auto`, opt-in; default blend unchanged, regression pixel-exact).
+  Moves/resizes/removals go to layers and are HELD for review; edits go to blend; after a blend edit, layers are
+  disabled. P3 chain of five steps 5/5 good, every held manifest recomposes exactly. S2: the blend fallback move after
+  a smile is bad and the judge passed it; the hold caught it. Rule: layout ops first, expressions last.
+- Reference images for "surprised" were not possible: the two approved `dragon-3q-startled` images are not surprised.
+  Instead a fixed feature description in the editor prompt (`--expr-detail`): surprised 13/16 vs 7/16 without it
+  (same seeds, one blind relabel of all arms), smile unchanged 16/16. Expressions stay on blend. The judge cannot
+  score surprise (0/4 pass on a 4/4-good arm). Rater drift vs my Phase 3 labels noted.

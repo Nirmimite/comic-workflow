@@ -1,0 +1,9 @@
+AGREE WITH CHANGES
+
+1. **Layer routing cannot continue from an accepted layer candidate.** `route()` only routes to layers when `src` equals the original `T.layers_start`, and `layer_move()` / `layer_edit()` enforce that same restriction. The loop never advances `T.layers` or `T.layers_start` after a layer candidate is accepted. So the planned move → resize → removal chain falls back to blend on its second step (or hits the layer methods’ start check if routing is changed alone). After acceptance, load that candidate’s manifest and advance the current manifest/image source together; retain the original start for the run’s baseline checks.
+
+2. **`--layer-harmonize band` bypasses the manifest and exactness safeguards.** `layer_move()` writes a manifest only for `none`, but `auto` can still route moves, scales, and zooms through layers with `band`. Those candidates then have no in-loop exactness check or held-layer-op handling; scale and zoom can proceed without a review hold. Either make auto layer routing require `none`, or provide a manifest and valid exactness behavior for band harmonization.
+
+3. **When writing manifests, preserve the full-precision transform used to place the layer.** In `layer_move()`, placement uses `int(round(x_))` and `int(round(y_))`, but the manifest stores those rounded values as `x` and `y`. A later chained move computes its anchor from that rounded position, so it can drift from the transform the prior candidate actually used. Keep integer placement coordinates for recomposition, and preserve any needed full-precision position separately for subsequent transforms.
+
+The reported start recomposition and routing dry checks support the start guard and default routing, but they do not cover these chained-state cases.

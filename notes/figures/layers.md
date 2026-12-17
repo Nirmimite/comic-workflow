@@ -260,3 +260,50 @@ inside the removed character's start box + 0.03; fail closed otherwise). Against
 changed; character removals stay human-reviewed (the layer removal itself is exact and deterministic).
 - Codex results check (notes/codex-review-layers-phase3-results.md): VERIFIED — all counts, gammas, exactness, judge
   model (LOOP_JUDGE in all 6 runs + rescore), test-retest 18/20 and the conclusions; no diff bug found.
+
+## Loop route: layers by default for moves and removals (2026-12-17; plan notes/plan-layers-loop-route.md, Codex-reviewed)
+`iterate.py --move-method auto --layers M.json` (opt-in; default stays blend): move/scale/zoom and "remove the
+<character>" go to the layer route while the current image is the composite of the current manifest; expressions,
+gestures and object edits go to the blend edit; after an accepted blend edit, layer ops fall back to blend
+(`layers_disabled`, logged). Every layer candidate writes its own `__layers.json`; an in-loop guard rejects any layer
+candidate that does not equal the recomposite of its manifest from the source layers; the start manifest must
+recompose to `--start` exactly. Every layer op is HELD for review (removals bypass the judge verdict but are never
+"accepted"); a chain stops there and continues in a new run from `held-for-review.png` + `held-for-review__layers.json`.
+- Regression: the P3 Phase 2 `--move-method layers` command reproduces the committed layers-none-v2 outputs
+  pixel-exactly (max diff 0, steps 1–3), before and after the final fixes. Routing dry check: blend and auto-without-
+  layers route every Phase 2/3 instruction to blend.
+- Chain validation (`scripts/run_layer_chain.py`, held steps continued WITHOUT human review, for validation only;
+  sheet `runs/layers/loop-route/chain-sheet.png`; labels `notes/figures/layers-loop-route-labels.jsonl`, not blind):
+  - P3: move panda left → dragon a little smaller → remove panda → move dragon left (a move after a removal) →
+    dragon surprised (blend). 4 layer steps held, each held image recomposes from its manifest (max diff 0), each
+    in-loop exactness 0; 5/5 good.
+  - S2: panda smile (blend, accepted) → move dragon right: layers disabled → blend move, judge passed it, held for
+    review; it is bad (broken screen frame, white wash, the pointing finger became a fist). 1/2 good.
+  - Practical rule: put layout ops (moves, resizes, removals) before expression edits; after a blend edit every
+    later move is a blend move.
+
+## Expression detail prompt (2026-12-17; plan notes/plan-expression-detail.md, Codex-reviewed)
+`--expr-detail` appends fixed feature text to the EDITOR prompt only ("Surprised means: eyes wide open with the whites
+visible all around the pupils, brow ridges raised high, mouth slightly open."; smile analogue); the judge question is
+the plain instruction. New arms `layers-v3` (layer_edit v2 + detail) and `blend-v3`, seeds 101–104, same starts;
+historical same-seed controls = Phase 3 `layers-v2` / `blend` (steps 3/4 mapped to 1/2 by instruction + seed).
+All four arms relabelled together on one blind sheet per scene/step (seed 20261218; partial blinding, the old arms
+were seen before), with the pre-registered criteria (surprised = wide eyes + raised brow ridges; canon; style; nothing
+else changed). Labels `notes/figures/layers-expr-detail-labels.jsonl`; sheets `runs/layers/expr-detail/<sc>/blind/`.
+
+| surprised (good/4) | layers-v3 (detail) | layers-v2 | blend-v3 (detail) | blend |
+|---|---|---|---|---|
+| P3 | 2 | 0 | 4 | 3 |
+| S2 | 4 | 3 | 3 | 1 |
+
+- Detail ≥ no-detail in all four cells (13/16 vs 7/16). Smile control: 16/16 in every arm (S2's start already smiles,
+  so S2 is a weak control). No canon or wash failures; 3 candidates have very large eyes (borderline on the style
+  criterion, kept as pass and noted).
+- Exactness: all 16 layers-v3 candidates equal their recomposite and the start outside the region (max diff 0).
+- Rater drift: under today's stricter criteria the old arms score lower than in the Phase 3 v2 labels (P3 layers-v2
+  1/4 → 0/4, S2 blend 3/4 → 1/4): the main failure is a worried/furrowed face rather than surprise. The comparison is
+  within one labelling session; the historical numbers are not comparable with these.
+- Judge on surprised: layers-v3 P3 3/4 pass, blend-v3 P3 0/4 (labels 2/4 and 4/4); S2 0/4 and 1/4 (labels 4/4, 3/4).
+  The judge is no use for this edit; it stays human-reviewed.
+- Exploratory (n=4 per cell, one rater). Decision proposal: turn `--expr-detail` on for expression edits; the route
+  stays blend (blend-v3 7/8 vs layers-v3 6/8: no reason to switch).

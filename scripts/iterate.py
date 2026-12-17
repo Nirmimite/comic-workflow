@@ -274,6 +274,36 @@ class Tools:
             self.tone_log[str(out)]["matte_cover"] = matte_cover
         return round(time.time() - t, 2)
 
+    def write_manifest(self, out: Path, placed, edited=None):
+        """Loop route (notes/plan-layers-loop-route.md): the candidate's own manifest = the current manifest with each
+        layer's new placement (full-precision scale, int x/y, placed rgba), a removed layer dropped, an edited layer's
+        source swapped; `parent` = the current manifest. A later run continues from it (--start cand --layers it)."""
+        by = {q["id"]: q for q in placed}
+        new = {k: v for k, v in self.layers.items() if k not in ("layers", "parent")}
+        new["parent"], new["layers"] = self.layers_path, []
+        for L in self.layers["layers"]:
+            if L["id"] in by:
+                q = by[L["id"]]
+                e = {**L, "scale": q["scale_full"], "x": q["x"], "y": q["y"], "z": q["z"], "rgba": q["rgba"],
+                     "x_full": q.get("x_full", L.get("x_full", q["x"])), "y_full": q.get("y_full", L.get("y_full", q["y"]))}
+                if edited and L["id"] == edited[0]:
+                    e["layer"] = edited[1]
+                new["layers"].append(e)
+        mp = out.with_name(out.stem + "__layers.json")
+        mp.write_text(json.dumps(new, indent=2))
+        return mp
+
+    def layer_exact(self, img: Path):
+        """In-loop exactness guard: the candidate (after any restore) must equal the recomposite of its own manifest
+        built from the SOURCE layers (what the next layer step will rebuild), max |diff| 0. None if no manifest."""
+        mp = Path(img).with_name(Path(img).stem + "__layers.json")
+        if not mp.exists():
+            return None
+        import numpy as np
+        a = np.asarray(recompose(json.loads(mp.read_text()))).astype(int)
+        b = np.asarray(Image.open(img).convert("RGB")).astype(int)
+        return int(np.abs(a - b).max())
+
     def layer_move(self, src: Path, who: str, boxes: dict, scale: float, dx: float, seed: int, out: Path):
         """Layered panels Phase 2 (notes/plan-layered-panels.md): the panel is plate + RGBA character layers
         (self.layers = Phase 1 manifest). Move/resize = re-place the character's ORIGINAL layer image (no cut-off edge)
@@ -292,7 +322,7 @@ class Tools:
         ax, ay = (b[0] + b[2]) / 2 * W, b[3] * H
         placed = []
         for L in sorted(man["layers"], key=lambda L: L["z"]):
-            s_, x_, y_ = L["scale"], L["x"], L["y"]
+            s_, x_, y_ = L["scale"], L.get("x_full", L["x"]), L.get("y_full", L["y"])  # full precision (Codex diff 3)
             if L["id"] == who:
                 x_, y_, s_ = ax + (x_ - ax) * scale + dx * W, ay + (y_ - ay) * scale, s_ * scale
             src_l = Image.open(L["layer"]).convert("RGBA")
@@ -303,7 +333,8 @@ class Tools:
             full.paste(src_l.crop((cx0, cy0, min(src_l.width, W - x0), min(src_l.height, H - y0))), (x0 + cx0, y0 + cy0))
             fp = out.with_name(out.stem + f"__{L['id']}-rgba.png")
             full.save(fp)
-            placed.append({"id": L["id"], "rgba": str(fp), "scale": round(s_, 4), "x": x0, "y": y0, "z": L["z"]})
+            placed.append({"id": L["id"], "rgba": str(fp), "scale": round(s_, 4), "x": x0, "y": y0, "z": L["z"],
+                           "scale_full": s_, "x_full": float(x_), "y_full": float(y_)})
             canvas = Image.alpha_composite(canvas, full)
         comp = canvas.convert("RGB")
         nb = (ax + (b[0] * W - ax) * scale + dx * W, ay + (b[1] * H - ay) * scale,
@@ -324,6 +355,8 @@ class Tools:
             self.seam_region[str(out)] = (max(0, min(b[0], nb[0] / W) - mg), max(0, min(b[1], nb[1] / H) - mg),
                                           min(1, max(b[2], nb[2] / W) + mg), min(1, max(b[3], nb[3] / H) + mg))
         info = {"method": "layers", "harmonize": self.layer_harmonize, "placed": placed, "new_box": [round(v, 1) for v in nb]}
+        if self.layer_harmonize == "none":  # a band harmonize is not a pure recomposite: no manifest
+            info["manifest"] = str(self.write_manifest(out, placed))
         if self.layer_harmonize == "band":
             import numpy as np
             from layers_phase1 import HARM, masks
@@ -370,7 +403,7 @@ class Tools:
             assert srcg.exists(), srcg
             gim = Image.open(srcg).convert("RGB")
             v2 = getattr(self, "layer_edit_version", 1) >= 2
-            prompt = (f"{instr}. Keep {NAME[who]}'s identity, pose, body, outfit, size and position exactly unchanged. "
+            prompt = (f"{with_detail(instr, getattr(self, 'expr_detail', False))}. Keep {NAME[who]}'s identity, pose, body, outfit, size and position exactly unchanged. "
                       + ("Keep the face and facial expression exactly unchanged. " if v2 and kind == "gesture" else "")
                       + "Keep the plain flat green background. Same graphite pencil and ink style. No text.")
             r = self.generator("edit4b").generate_image(seed=seed, prompt=prompt, image_paths=[str(srcg)],
@@ -432,13 +465,14 @@ class Tools:
             full.paste(src_l.crop((cx0, cy0, min(src_l.width, W - x0), min(src_l.height, H - y0))), (x0 + cx0, y0 + cy0))
             fp = out.with_name(out.stem + f"__{L['id']}-rgba.png")
             full.save(fp)
-            placed.append({"id": L["id"], "rgba": str(fp), "scale": s_, "x": x0, "y": y0, "z": L["z"]})
+            placed.append({"id": L["id"], "rgba": str(fp), "scale": s_, "x": x0, "y": y0, "z": L["z"], "scale_full": s_})
             canvas = Image.alpha_composite(canvas, full)
         comp = canvas.convert("RGB")
         comp.save(out)
         d = np.abs(np.asarray(comp).astype(int) - np.asarray(Image.open(src).convert("RGB")).astype(int)).max(2)
         ys, xs = np.nonzero(d)
         region = [max(0, reg_px[0] - 1) / W, max(0, reg_px[1] - 1) / H, min(W, reg_px[2] + 1) / W, min(H, reg_px[3] + 1) / H]
+        info["manifest"] = str(self.write_manifest(out, placed, (who, info["edited_layer"]) if edited is not None else None))
         info.update({"placed": placed, "region_panel": [round(v, 4) for v in region],
                      "changed_bbox": [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if len(xs) else None})
         if len(xs):  # restore region = changed pixels + 4 sigma of restore()'s feather (as layer_move) -> --restore no-op
@@ -667,6 +701,52 @@ def mentioned(obj: str, instr_low: str) -> bool:
     return any(w in words or w.rstrip("s") in words or w + "s" in words for w in re.findall(r"[a-z]+", obj))
 
 
+EXPR_DETAIL = {  # notes/plan-expression-detail.md (pre-registered; --expr-detail, editor prompt only)
+    "surprised": "Surprised means: eyes wide open with the whites visible all around the pupils, brow ridges raised "
+                 "high, mouth slightly open.",
+    "smile": "A smile means: the corners of the mouth turned up, cheeks lifted, eyes relaxed.",
+}
+
+
+def with_detail(instr: str, on: bool) -> str:
+    """Editor-prompt text for an instruction: the instruction plus the visible features of any EXPR_DETAIL word."""
+    if not on:
+        return instr
+    extra = [v for k, v in EXPR_DETAIL.items() if re.search(rf"\b{k}", instr.lower())]
+    return instr + (". " + " ".join(extra) if extra else "")
+
+
+def recompose(man):
+    """Plate (toned) + every layer's SOURCE image placed as layer_move/layer_edit/compose do it: resize to
+    int(w * scale), paste at int x/y, alpha-composite in z order."""
+    from tone_match import curve
+    plate = Image.open(man["plate"]).convert("RGB")
+    W, H = plate.size
+    g = man["plate_tone"]["gamma"]
+    canvas = (curve(plate, g) if abs(g - 1.0) > 1e-6 else plate).convert("RGBA")
+    for L in sorted(man["layers"], key=lambda L: L["z"]):
+        im = Image.open(L["layer"]).convert("RGBA")
+        im = im.resize((max(1, int(im.width * L["scale"])), max(1, int(im.height * L["scale"]))), Image.LANCZOS)
+        x0, y0 = int(L["x"]), int(L["y"])
+        full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        cx0, cy0 = max(0, -x0), max(0, -y0)
+        full.paste(im.crop((cx0, cy0, min(im.width, W - x0), min(im.height, H - y0))), (x0 + cx0, y0 + cy0))
+        canvas = Image.alpha_composite(canvas, full)
+    return canvas.convert("RGB")
+
+
+def route(move_method: str, T, src: Path):
+    """--move-method auto (opt-in): layer route while the current image is the composite of the current manifest,
+    else blend (logged). Any other method is used as given (unchanged behaviour)."""
+    if move_method != "auto":
+        return move_method, None
+    if not T.layers:
+        return "blend", "auto: no --layers"
+    if Path(src).resolve() != Path(T.layers_start).resolve():
+        return "blend", "layers_disabled: the current image is not the manifest composite (after a non-layer edit)"
+    return "layers", None
+
+
 GESTURE = ("point", "points", "pointing", "raise", "raises", "wave", "waves", "hand", "hands", "arm", "arms")
 
 
@@ -761,7 +841,12 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
     res = []
     duo = len(chars) > 1
     src_boxes = T.boxes(src)[0] if (duo or who or step["kind"] in ("scale", "face")) else {}
+    auto = move_method == "auto"
+    move_method, why = route(move_method, T, src)
     lop = layer_op(instr, who) if move_method == "layers" and step["kind"] == "edit" else None
+    if auto and lop not in (None, "remove"):
+        lop = None  # auto: expressions / gestures stay on the blend path (layers 12/16 vs blend 13-15/16)
+    T.route_log = {"move_method": "auto" if auto else move_method, "routed": move_method, "layer_op": lop, "why": why}
     for sd in seeds:
         p = out / f"r{rnd}-{step['i']}-s{sd}.png"
         if lop == "remove" and sd != seeds[0]:
@@ -797,7 +882,7 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
             dt = T.crop_turn(src, who, src_boxes, step["side"], sd, p, rnd, instr) if who in src_boxes else \
                 T.redraw(src, chars, src_boxes, who, step["side"], sd, p, rnd)
         else:
-            dt = T.edit(src, f"{instr}. Keep the characters' identity, the background and the graphite pencil style "
+            dt = T.edit(src, f"{with_detail(instr, getattr(T, 'expr_detail', False))}. Keep the characters' identity, the background and the graphite pencil style "
                              "unchanged. No text, no speech bubbles.", sd, p)
         if do_restore:
             reg = None
@@ -828,6 +913,7 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
             if reg:
                 restore(src, p, reg)
                 T.tone_log.setdefault(str(p), {})["restored"] = [[round(v, 3) for v in r] for r in reg]
+        T.tone_log.setdefault(str(p), {})["route"] = dict(T.route_log)
         res.append((p, dt))
     return res
 
@@ -911,9 +997,10 @@ def main():
                     help="paste the start image back outside the instruction's region (composites, expression edits)")
     ap.add_argument("--layers", help="layers mode: Phase 1 manifest (*__layers.json); --start must be its __none.png")
     ap.add_argument("--layer-harmonize", default="none", choices=["none", "band"])
+    ap.add_argument("--expr-detail", action="store_true", help="append EXPR_DETAIL feature text to editor prompts")
     ap.add_argument("--layer-edit-version", type=int, default=1, choices=[1, 2],
                     help="Phase 3 layer edits: 1 = v1 (whole-image tone), 2 = character-pixel tone + gesture keeps the face")
-    ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste", "remove-matte", "layers"],
+    ap.add_argument("--move-method", default="blend", choices=["blend", "remove-paste", "remove-matte", "layers", "auto"],
                     help="two-shot move/resize: cut+flat fill+panel blend (trial 4) or removal plate + paste + band blend")
     ap.add_argument("--independent", action="store_true",
                     help="every instruction starts from --start (pass-rate evaluation) instead of chaining")
@@ -924,7 +1011,16 @@ def main():
     T = Tools(a.judge)
     T.layers, T.layer_harmonize = (json.loads(Path(a.layers).read_text()) if a.layers else None), a.layer_harmonize
     T.layers_start = a.start
+    T.layers_path = str(a.layers) if a.layers else None
     T.layer_edit_version = a.layer_edit_version
+    T.expr_detail = a.expr_detail
+    if a.move_method == "auto" and a.layer_harmonize != "none":  # band output is not a recomposite (Codex diff 2)
+        raise SystemExit("--move-method auto needs --layer-harmonize none")
+    if a.layers and a.move_method in ("layers", "auto"):  # the manifest must describe the start image exactly
+        import numpy as np
+        d0 = int(np.abs(np.asarray(recompose(T.layers)).astype(int) - np.asarray(Image.open(a.start).convert("RGB")).astype(int)).max())
+        if d0:
+            raise SystemExit(f"--layers manifest does not recompose to --start (max diff {d0})")
     if a.move_method == "layers" and not a.layers:
         raise SystemExit("--move-method layers needs --layers")
     print(f"[gen] load_s: {T.judge.load_s} judge={a.judge}", flush=True)
@@ -984,7 +1080,15 @@ def main():
                 # caught by other guards, never by identity alone (fixes-2 calibration, Codex agreed)
                 id_limit = 0.15 if step["kind"] == "face" else 0.05
                 passed = ok and not new_flags and id_drop <= id_limit and not guard_fail
+                tl = T.tone_log.get(str(p)) or {}
+                exact = T.layer_exact(p) if tl.get("manifest") else None
+                if exact:  # in-loop guard: a layer candidate that is not the recomposite of its manifest is rejected
+                    passed = False
+                # auto route: an exact layer removal bypasses the judge verdict (it cannot score removals: offline
+                # re-score) but is only HELD for review, never accepted (Codex loop-route review 3)
+                held_rm = a.move_method == "auto" and tl.get("op") == "remove" and exact == 0
                 rec = {"event": "candidate", "step": si, "instruction": instr, "action": step, "round": rnd,
+                       "layer_exact_max_diff": exact, "held_layer_removal": held_rm,
                        "image": str(p), "gen_s": gen_s, "check_ok": ok, "new_flags": new_flags, "flags_s": fl_s,
                        "identity": ids, "id_drop": round(id_drop, 4), "pass": passed, "tone": T.tone_log.get(str(p)),
                        **g, **info}
@@ -997,7 +1101,7 @@ def main():
             sheet([cur] + [r["image"] for r in scored],
                   ["START"] + [f"{'PASS' if r['pass'] else 'fail'} chk={r['check_ok']} flags={r['new_flags']} "
                                f"id-{r['id_drop']:.2f}" for r in scored], out / f"round-{rnd}-step-{si}.png")
-            good = [r for r in scored if r["pass"]]
+            good = [r for r in scored if r["pass"]] or [r for r in scored if r.get("held_layer_removal")]
             if good:
                 best = max(good, key=lambda r: -r["id_drop"])  # ranking: identity kept best (all passes met the check)
                 cur = Path(best["image"])
@@ -1008,14 +1112,22 @@ def main():
                 # two-shot moves: the editor redraws what was behind the character (frame stubs, doubled laptop) and
                 # no judge question or pixel metric caught it in trials 3-4 / smokes 6-7 -> always flag for a human
                 review = len(a.chars) > 1 and step["kind"] == "move"
+                layer_op_ = (best.get("tone") or {}).get("manifest") and a.move_method == "auto"
+                if layer_op_:  # auto route: every layer op (move/scale/zoom/removal) is held; no unattended continuation.
+                    review = True  # A chained run therefore always stops here, so T.layers never needs to advance within
+                    # a run (Codex diff review 1): continuation = new run from held-for-review.png + its __layers.json
                 log.write(json.dumps({"event": "accept", "step": si, "round": rnd, "image": str(cur),
-                                      "needs_review": review}) + "\n")
+                                      "needs_review": review, "accept_rule": "layer-removal-exact (held)"
+                                      if best.get("held_layer_removal") else "judge"}) + "\n")
                 if review:
-                    print(f"[loop] step {si}: two-shot move accepted by the judge but HELD for human review "
+                    print(f"[loop] step {si}: {'layer op' if layer_op_ else 'two-shot move'} HELD for human review "
                           f"({best['image']})", flush=True)
                     if not a.independent:  # gate (Codex review): later steps must not build on an unreviewed move
                         held = out / "held-for-review.png"
                         Image.open(cur).save(held)
+                        mp = cur.with_name(cur.stem + "__layers.json")
+                        if mp.exists():  # continuation after review: --start held-for-review.png --layers this
+                            (out / "held-for-review__layers.json").write_text(mp.read_text())
                         log.write(json.dumps({"event": "held_for_review", "step": si, "image": str(cur)}) + "\n")
                         print(f"[loop] stopping the chain; review {held}, then rerun from it with the remaining "
                               "instructions", flush=True)
