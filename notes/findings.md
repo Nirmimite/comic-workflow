@@ -1,0 +1,97 @@
+# Findings: local comic generation for Dev Panda & Vibe Dragon (as of 2026-12-17)
+
+Results per stage, distilled from `notes/journal.md` (the dated record, including failures) and `notes/figures/`.
+Numbers are copied from there; each section names its source. Machine: M5 Pro, 24 GB; mflux 0.24, mlx 0.32.
+Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are quoted where they exist.
+
+## Headline
+1. **Generation runs locally on 24 GB.** FLUX.2 klein 4B q8 + our A5 LoRA makes single-character panels in ~15–28 s;
+   FLUX 3 Klein q8 + refs + bboxes makes two-shots in ~85 s. LoRA training (512², rank 16) fits: peak ~17–19 GB.
+2. **What decided quality was data truth and prompt format, not the model size.** Short caption-style prompts lifted
+   two-shot placement 0.70 → 0.95–1.00; recaptioning to what is drawn (A5) gave the best identity.
+3. **Editing with the 4B model is the weak link.** Moves, removals and whole-panel edits break backgrounds; the local
+   judge passes many of those. **Layered panels** (plate + RGBA character layers) fix moves and removals exactly.
+4. **The local judge (Qwen3-VL-8B) is useful but not trustworthy alone**: it cannot score removals, no-op edits,
+   seams or "surprised"; those stay human-reviewed.
+
+## Stage 1: baselines without training (journal 2026-12-12)
+| Model | single-char identity margin | two-shot placement | s/img | peak |
+|---|---|---|---|---|
+| FLUX.2 klein 4B q8, refs | 0.309 | 6/8 | 36* | 12.4 GB |
+| FLUX 3 Klein q8, refs | 0.293 | 8/8 | 96 | 11.2 GB |
+| FLUX 3 Klein q8, refs + bboxes | — | 8/8 (Dragon margin 0.449) | ~95 | — |
+| Qwen-Image-2.1 q4 | 0.353 | 8/8 | 251 | 22.6 GB |
+| FLUX.2 klein 9B q6 | 3/20 images before out-of-memory | — | 117–178 | 23.1 GB |
+\*measured under 13 GB swap. Qwen: right identity, wrong rendering density (tone 0.735), too heavy. 9B dropped (Anuj).
+- References carry identity but anchor the viewpoint to their own 3/4 views (rear, profile, strong expressions fail).
+
+## Stage 2: dataset (journal 2026-12-13)
+- Published crops: 22 Panda + 13 Dragon + 8 two-shots; text removed by a FLUX 3 edit (43 crops, 2 edit defects).
+- Fill: local FLUX 3 (30), OpenRouter teachers ($4.12 of $5, ledger `data/incoming/openrouter/ledger.jsonl`).
+  Acceptance (bulk approvals, so an upper bound): Hunyuan 158/161, Nano Banana 3 119/119, Seedream 9/9, FLUX 3.1 9/9.
+  $/approved cell (batch-02/03): Hunyuan ≈ $0.0066, FLUX 3.1 ≈ $0.0083, Seedream ≈ $0.018, Nano Banana 3 ≈ $0.027.
+- VLM audit ($0.14): 65% of training images had ≥1 flag; ~140 view captions did not match the image (the captions
+  described the request). Codex batch-04 pack is ready for Anuj ($0), not run.
+
+## Stage 3: LoRA (FLUX.2 klein base 4B, joint LoRA, applied to distilled 4B)
+| Run (@1320) | prompt | single margin | placement | Panda | Dragon | tone dist |
+|---|---|---|---|---|---|---|
+| A1 refs | long | 0.308 | 0.70 | 0.218 | 0.308 | 0.529 |
+| A1 refs | short | 0.330 | 1.00 | 0.258 | 0.284 | 0.460 |
+| A3 refs | short2 | 0.329 | 1.00 | 0.272 | 0.290 | 0.500 |
+| A4 refs | short2 | 0.327 | 1.00 | 0.271 | 0.291 | 0.477 |
+| **A5 refs** | short3 | **0.349** | 1.00 | 0.265 | 0.303 | 0.500 |
+| **A5 text** | short3 | **0.352** | 1.00 | 0.237 | 0.303 | 0.706 |
+- A0 (40 real crops) already taught identity + style; LoRA trained on base transfers to distilled 4B.
+- Teacher data taught rear views and canon (A2/A3); prompt format mattered more than the data change (A1/A2 short).
+- A5 = recaptioned to what is drawn + class nouns ("wingless dragon"): best identity. Still failing: pure profile
+  (comes out 3/4), text-only Panda loses spectacles, `</>` hoodie logo with refs, wings on "dragon leans over".
+- Runs B (separate LoRAs) and C (MOSS, cloud) were not run: FLUX 3 + bboxes solved two-shot placement instead.
+- LoRAs A0–A5 + configs: private HF repo `<personal>/dpvd-lora`.
+
+## Production: 007 "LGTM" redo (journal 2026-12-14)
+- `scripts/make_panel.py`: singles → 4B + A5 + 2 refs; two-shots → FLUX 3 + refs + bbox. Outpaint for balloon room;
+  tone v3 (gamma, paper protected). Lettered with the compositor's assets via `scripts/letter_page.py` (auto balloon
+  placement from judge boxes). Latest: `notes/figures/007-local-lettered-v3.png`. Every pixel local.
+- Open: panel-2 tail long; mug/book/poster labels and sticky note missing; whiteboard DEPLOY row hidden by the panda.
+  Not yet compared blind against the original.
+
+## Local judge (journal 2026-12-14; `notes/figures/judge-bakeoff.md`)
+| model | s/img | peak GB | parse | false alarm (published) | catch (cloud-flagged) | L/R locate |
+|---|---|---|---|---|---|---|
+| Qwen3-VL-4B 4bit | 3.2 | 4.0 | 1.0 | 0.32 | 0.56 | 0.95 |
+| **Qwen3-VL-8B 4bit** | 6.0 | 6.4 | 1.0 | **0.16** | 0.52 | 0.95 |
+InternVL3.5-1B, Qwen3-VL-2B and MiniCPM-V-4.6 were dropped (flag everything / don't parse).
+- Mistake recorded: early calibrations ran on the 4B judge while the loop used 8B; fixed (`judge.LOOP_JUDGE`).
+
+## Edit loop (`scripts/iterate.py`; journal 2026-12-14/15)
+| | instructions good (accepted image) | judge precision | judge recall |
+|---|---|---|---|
+| trial 3 | 18/32 | 0.88 | 0.65 |
+| trial 4 (tuned) | 28/32, held-out 10/12 | 0.92 | 0.88 |
+| trial 5 | tuned 26/29, held-out-1 13/14, held-out-2 6/9 | 0.91 | 0.90 |
+- Fixed: whiteboard-erasing edits (restore outside the edited region), object removal via judge object boxes,
+  pose-preserving crop turns, tone match after every edit.
+- Open: no-op detection (8B passes 7/10 no-op edits), two-shot moves (held for review), editor can't remove sweat or
+  one of two monitors.
+
+## Layered panels (`notes/figures/layers.md`; journal 2026-12-15 → 17)
+| op | layers | blend (current loop) |
+|---|---|---|
+| moves/resizes (P3 + S2) | 9/9, exact | 0/36 |
+| remove a character | 4/4, exact | 5/16 |
+| expression edits | 12/16 (character-pixel tone) | 13–15/16 |
+- Mattes: green chroma key 8/8 (flood-fill and grey key fail). Plates: FLUX 3 only (4B+A5 plates 0/6).
+  Plate tone matched on the background only: 4/6 coherent vs 3/6.
+- Loop route (`--move-method auto`, opt-in): layout ops → layers, held for review; edits → blend. Chain test P3 5/5.
+- `--expr-detail` (feature text in the editor prompt): "surprised" 13/16 vs 7/16 (one blind relabel of all arms);
+  smile control 16/16. Default not changed yet (Anuj's call).
+- The judge passed 13/24 bad blend moves and 0/4 good "surprised" blend edits: judge is advisory for these ops.
+- Anuj: "looked fine" (P3 Phase 1 sheet), "fine" (expr-detail + chain sheets): sheet-level, not per-tile labels.
+
+## Process lessons (for the articles)
+- Measure what you think you measure: Xet "hangs" were buffered writes (`du` stayed flat); hub `du` undercounts
+  shared blobs; mflux loss lives only in checkpoint zips.
+- Check the model/config of every offline calibration against the loop's.
+- My own labels drift (18/20 test-retest; "surprised" is noisy): relabel all arms together, blind, before comparing.
+- Codex reviewed plans, diffs and results throughout (`notes/codex-review-*.md`).
