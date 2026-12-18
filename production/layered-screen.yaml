@@ -1,0 +1,57 @@
+# Layered production screen (notes/plan-layered-production.md, written before any run). Three new panels, not P3/S2.
+# Target = flat production panel (make_panel route), control = next seed of the same call. Layers: 4B + A5 + refs on a
+# green key, 4 seeds, automatic pick (make_layered.py rules v2). Plate: FLUX 3, background-only tone.
+layer_seeds: [1, 2, 3, 4]
+panels:
+  - id: s3-laptop-mug
+    chars: [panda, dragon]
+    size: [1152, 768]
+    target_seed: 1
+    control_seed: 2
+    refs: [panda-002-r1-worried-3q, panda-004-p1-excited-3q, dragon-007-p2-relaxed-3q, dragon-004-p2-sipping-profile]
+    text: "Medium wide shot. Dev Panda on the LEFT seated in a black office chair with a laptop open on his lap, looking up, spectacles on; Vibe Dragon on the RIGHT standing upright holding a steaming mug in one clawed hand, calm half-lidded eyes; a plain office wall with a large window behind them; the two characters do not touch or overlap; empty space along the top."
+    bbox:
+      - {id: panda, bbox: [300, 60, 1000, 440], desc: "Dev Panda seated in an office chair, laptop on his lap, spectacles on, dark hoodie"}
+      - {id: dragon, bbox: [120, 560, 1000, 940], desc: "Vibe Dragon standing, holding a mug, wingless, no clothing"}
+    plate: "Medium wide shot of an empty office: a plain wall with a large window showing a misty city skyline, a wooden floor at the very bottom, a large calm empty wall area in the upper half"
+    bg_ref_box: [0, 0, 1, 0.14]
+    layers:
+      panda: {z: 2, props: [chair, laptop], refs: [panda-002-r1-worried-3q, panda-004-p1-excited-3q],
+              pose: "Full body, three-quarter view facing right. Seated in a black office chair with armrests, a laptop open on his lap, looking up, spectacles on, dark hoodie"}
+      dragon: {z: 1, props: [mug], refs: [dragon-007-p2-relaxed-3q, dragon-004-p2-sipping-profile],
+               pose: "Full body, three-quarter view facing left. Standing upright, holding a steaming mug in one clawed hand, calm half-lidded eyes"}
+    loop_check: ["move the panda to the right", "remove the dragon", "make the dragon a little smaller"]
+    chain_check: ["make the panda smile", "move the dragon to the left"]
+
+  - id: s4-shelf-beanbag
+    chars: [panda, dragon]
+    size: [1152, 768]
+    target_seed: 1
+    control_seed: 2
+    refs: [dragon-002-r1-armscrossed-3q, dragon-004-p4-pointing-3q, panda-004-p3-sheepish-3q, panda-002-r1-worried-3q]
+    text: "Medium wide shot. Vibe Dragon on the LEFT standing beside a tall bookshelf with his arms crossed, skeptical look; Dev Panda on the RIGHT sitting on a large bean bag with a laptop on his knees, sheepish smile, spectacles on; a cosy office corner; empty space along the top."
+    bbox:
+      - {id: dragon, bbox: [100, 80, 1000, 460], desc: "Vibe Dragon standing, arms crossed, skeptical, wingless, no clothing"}
+      - {id: panda, bbox: [400, 520, 1000, 960], desc: "Dev Panda sitting on a bean bag, laptop on his knees, spectacles on, dark hoodie"}
+    plate: "Medium wide shot of an empty cosy office corner: a tall bookshelf full of books against the left wall, a window on the right wall, a rug on a wooden floor at the very bottom, a calm empty wall area in the upper half"
+    bg_ref_box: [0, 0, 1, 0.10]
+    layers:
+      dragon: {z: 1, props: [], refs: [dragon-002-r1-armscrossed-3q, dragon-004-p4-pointing-3q],
+               pose: "Full body, three-quarter view facing right. Standing upright with his arms crossed over his chest, skeptical half-lidded eyes"}
+      panda: {z: 2, props: [bean bag, laptop], refs: [panda-004-p3-sheepish-3q, panda-002-r1-worried-3q],
+              pose: "Full body, three-quarter view facing left. Sitting on a large round bean bag, a laptop on his knees, sheepish smile, spectacles on, dark hoodie"}
+    loop_check: ["move the dragon to the right", "remove the panda", "make the panda a little bigger"]
+
+  - id: s5-dragon-window
+    chars: [dragon]
+    size: [1024, 1024]
+    target_seed: 1
+    control_seed: 2
+    refs: [dragon-004-p2-sipping-profile, dragon-007-p2-relaxed-3q]
+    text: "Medium shot, three-quarter view facing left. Vibe Dragon standing on the right side of the frame holding a steaming mug, looking out of a tall window on the left at a misty city skyline, calm."
+    plate: "Medium shot of an empty office corner: a tall window on the left showing a misty city skyline, a plain wall on the right, a wooden floor at the very bottom"
+    bg_ref_box: [0, 0, 0.45, 1]
+    layers:
+      dragon: {z: 1, props: [mug], refs: [dragon-004-p2-sipping-profile, dragon-007-p2-relaxed-3q],
+               pose: "Medium shot, three-quarter view facing left. Standing, holding a steaming mug in one clawed hand, calm half-lidded eyes"}
+    loop_check: ["move the dragon to the left", "make the dragon a little smaller"]
