@@ -39,6 +39,7 @@ BBOX_TOP_MIN = 450
 # production episodes, or this repo's test fixtures (the public repo stays untouched until Anuj's OK)
 EPISODE_ROOTS = [COMIC / ".local/episodes", ROOT / "runs/stage4/episodes"]
 BALLOON_Y = 0.42
+TIP_MAX = 0.03  # tail tip must land within 3% of the panel width of its speaker
 SPEC_SHA, LAYER_SEEDS = None, None
 DISPLAY = 960  # studio.mjs integratedComposition panel size: tail offsets (80, 110, 30 px) are in these units
 
@@ -142,7 +143,17 @@ def clearance(man, W, H, panel):
         a = placed_alpha(L, W, H)
         n = int(a.sum())
         ys = np.where(a.any(1))[0]
-        r = {"alpha_px": n, "top_y": round(float(ys[0]) / H, 4) if len(ys) else None,
+        hint = None
+        if len(ys):  # head-top centre: mean x of the figure's top 8% of rows -> a suggested speaker anchor
+            band = a[ys[0]:ys[0] + max(1, int(0.08 * (ys[-1] - ys[0] + 1)))]
+            hint = {"anchorX": round(float(np.where(band.any(0))[0].mean()) / W, 3),
+                    "anchorY": round(min(0.95, max(0.43, float(ys[0]) / H)), 3)}
+        tip = None
+        if dlg and n:  # distance from the tail tip to the nearest pixel of this character, in panel widths
+            yy, xx = np.nonzero(a)
+            tip = round(float(np.sqrt(((xx - dlg["anchorX"] * W) ** 2 + (yy - dlg["anchorY"] * H) ** 2).min())) / W, 4)
+        r = {"alpha_px": n, "top_y": round(float(ys[0]) / H, 4) if len(ys) else None, "anchor_hint": hint,
+             "tip_dist": tip,
              "share_above_042": round(float(a[:int(BALLOON_Y * H)].sum()) / max(n, 1), 4)}
         if masks:
             r["bubble_px"] = int((a & masks[0]).sum())
@@ -205,8 +216,12 @@ def export_panel(p, d, ep, ep_dir, use=None, flat=False):
         for who, r in cl.items():
             if r.get("bubble_px"):
                 needs.append(f"balloon_overlap: {who} has {r['bubble_px']} px under the bubble")
+            sp = next((d["speaker"].lower() for d in panel.get("dialogue", [])), None)
+            if sp == who and r.get("tip_dist") is not None and r["tip_dist"] > TIP_MAX:
+                needs.append(f"tail_off_speaker: tail tip {r['tip_dist']:.3f} W from the {who}; "
+                             f"suggested anchor {r['anchor_hint']}")
             if r["share_above_042"] > 0:
-                needs.append(f"above_balloon_line: {r['share_above_042']:.1%} of {who} above y=0.42")
+                needs.append(f"above_balloon_line: {r['share_above_042']:.2%} of {who} above y=0.42")
     else:
         needs.append("flat route: no layers, loop edits fall back to blend")
     rec["needs_review"] = needs

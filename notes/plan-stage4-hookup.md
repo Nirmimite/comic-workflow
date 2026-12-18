@@ -99,5 +99,24 @@ Anuj: "go with 1" (Stage 4 hookup: opt-in, pick sheet a required check, plan fir
 - Composites (claude-visual, not blind): all 4 read as one drawing; p2 panda is larger than in its target (head
   matched placement) with its head top at 0.449; p1/p4 dragons run off the bottom edge (fit_bottom).
 - Loop move on p1 ("move the dragon to the left"): layer route, 2/2 candidates judge-accepted, exact (max diff 0),
-  held for review; clearance of r1-1-s101 still 0 bubble px. Pending: studio validate + render (node_modules missing; `npm ci` needs Anuj's OK), export,
-  re-export, stale-review fixture, Codex results check.
+  held for review; clearance of r1-1-s101 still 0 bubble px.
+- Anuj "ok" -> `npm ci --ignore-scripts` in the comic repo's framework/ (26 locked packages, node_modules 14 MB,
+  git-ignored; comic repo status stays clean).
+- Export: preflight ok (studio validate structure passes), 4/4 exported with provenance + pick sheet;
+  `studio.mjs validate` (assets) valid. Render: first attempt failed "Select an angle" (select had failed earlier
+  without node_modules; rerun), then "Panel p4: integrated balloon overflow": my placeholder line was too long for the
+  0.30 bubble; studio's measured fit caught it; shortened the fixture text (art unchanged); render ok, 2048 master +
+  390 preview (renders/df7aea232c52ff74).
+- Rendered page (claude-visual): balloons clear of every face; but the p2 and p3 tails pointed at empty wall (my
+  fixture anchorX 0.5; the figures sit at x 0.33/0.36). Added to the bridge (post-hoc, after seeing the render):
+  per character `tip_dist` (tail tip to nearest pixel of the speaker, in panel widths) and `anchor_hint` (head-top
+  centre); tip_dist > 0.03 -> needs_review `tail_off_speaker`. It flags exactly p2 (0.047) and p3 (0.056); p1/p4
+  0.0002/0.0003. Fixture anchors set from the hints, re-export (0 flags), re-render (renders/b33e153c2b088730): all
+  four tails land on their speakers.
+- Stale-review test (scripts/stage4_stale_review_test.py; fixture receipts filled by the script and labelled as
+  such): pipeline check --through artwork passes, re-export p1 from the loop candidate r1-1-s101 (provenance records
+  "loop edit exported ... judge verdict is not approval"), check fails "review stale: artifacts or contract changed".
+  PASS.
+- Pass criteria: (1) yes, (2) yes 4/4 exact, (3) yes 0 bubble px (p3 horn tips flagged above 0.42), (4) yes after the
+  fixture-text fix, (5) yes, (6) rendered page labelled by me, shown to Anuj. Pending: Codex results check, the
+  public docs change (needs Anuj's OK), who signs the pick sheet.
