@@ -232,7 +232,9 @@ def export_panel(p, d, ep, ep_dir, use=None, flat=False):
     if panel.get("art") not in (None, "", want):
         raise SystemExit(f"{pid}: episode art is {panel['art']!r}, not {want}; refusing to overwrite")
     shutil.copyfile(comp, ep_dir / want)
-    if (pd / "pick-sheet.png").is_file():
+    if not flat:
+        if not (pd / "pick-sheet.png").is_file():
+            raise SystemExit(f"{pid}: layered panel without pick-sheet.png; not exported")
         shutil.copyfile(pd / "pick-sheet.png", art / f"{pid}.pick-sheet.png")
     (art / f"{pid}.provenance.json").write_text(json.dumps(rec, indent=2))
     panel["art"] = want

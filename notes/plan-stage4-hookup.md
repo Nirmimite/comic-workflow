@@ -130,3 +130,13 @@ accepted by the judge": pick.json p1 panda row seed 1 has pass.canon false (logo
 pick is s2, so it is a false reject as written; (b) "anchorX/anchorY is the bubble anchor, not the tail tip": in
 studio.mjs:176 the balloon path runs `L ${ax} ${ay}` with ax = anchorX*size, ay = anchorY*size, so the anchor is
 the tail tip.
+
+## Anuj's decision and the public docs change (2026-12-18)
+Anuj: "apply the docs change, I'll sign the pick sheet". Applied in dev-panda-and-vibe-dragon as local commit
+c8454ce (identity asadani noreply, no trailers, per its docs/security.md; NOT pushed): SKILL.md step 5,
+references/pipeline-gates.md, docs/production-pipeline.md. The user signs every pick sheet; the independent Visual
+reviewer quotes that verdict and covers every other needs_review item; stated as a review requirement the validator
+cannot check. Codex review notes/codex-review-stage4-public-docs.md (AGREE WITH CHANGES: pick sheet only for layered
+panels, human requirement vs code check, declared artifacts) adopted; the bridge now refuses a layered export with
+no pick sheet. Leak scan of the diff (model names, paths, private repo, email): none. Comic repo tests: node 24/24
+pass; Python tests/ 8 errors in test_intake (macOS /var tempdir symlink), identical without the change; skill tests OK.
