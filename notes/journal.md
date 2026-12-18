@@ -977,3 +977,8 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
 - Post-hoc: laptop pose text now asks for a blank lid; S3 rerun in runs/layers/prod/screen-v2.
 - Screen v2 (S3): blank-lid pose text removed the logo on all 4 panda seeds (picked seed: faint round mark only);
   layered and exact.
+- Pick validation (6 hard panels, my labels committed before the pick): 18 true accepts, 4 false accepts (wrong
+  facing from my own spec text, a cut-off torso, missing spectacles, and one my-label error), 6 false rejects (all
+  dragon: residue 4, horn tips at the top edge 2), 7 true rejects. The residue limit fails 16/28 dragon vs 0/28
+  panda seeds: it is why S4/S11 are not layerable. Loop ops all layer ops and exact. Proposals: derive layer facing
+  from the target, judge canon list on layers, dragon residue fix, plate/layer prop ownership.
