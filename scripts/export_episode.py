@@ -16,9 +16,12 @@ own bubble box and inside its tail triangle (episode.json geometry, the same for
 Any bubble overlap -> needs_review "balloon_overlap". Nominal checks: the rendered page stays a required visual check.
 """
 import argparse
+import datetime
+import os
 import hashlib
 import json
 import shutil
+import time
 import subprocess
 import sys
 from pathlib import Path
@@ -33,7 +36,10 @@ COMIC = ROOT.parent / "dev-panda-and-vibe-dragon"
 STUDIO = COMIC / "framework/scripts/studio.mjs"
 PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
 BBOX_TOP_MIN = 450
+# production episodes, or this repo's test fixtures (the public repo stays untouched until Anuj's OK)
+EPISODE_ROOTS = [COMIC / ".local/episodes", ROOT / "runs/stage4/episodes"]
 BALLOON_Y = 0.42
+SPEC_SHA, LAYER_SEEDS = None, None
 DISPLAY = 960  # studio.mjs integratedComposition panel size: tail offsets (80, 110, 30 px) are in these units
 
 
@@ -42,7 +48,7 @@ def sha(p):
 
 
 def rel(p):
-    return str(Path(p).resolve().relative_to(ROOT))
+    return os.path.relpath(Path(p).resolve(), ROOT)  # never absolute
 
 
 def studio_validate(ep_dir):
@@ -58,6 +64,8 @@ def studio_validate(ep_dir):
 
 
 def preflight(spec, ep_dir):
+    if not any(ep_dir.is_relative_to(r.resolve()) and ep_dir != r.resolve() for r in EPISODE_ROOTS):
+        raise SystemExit(f"{ep_dir} is not inside {[str(r) for r in EPISODE_ROOTS]}")
     epf = ep_dir / "episode.json"
     if not epf.is_file():
         raise SystemExit(f"no episode.json in {ep_dir}")
@@ -67,6 +75,9 @@ def preflight(spec, ep_dir):
     for p in spec["panels"]:
         if p["id"] not in ids:
             raise SystemExit(f"spec panel {p['id']} is not an episode panel ({sorted(ids)})")
+        art = next(x for x in ep["panels"] if x["id"] == p["id"]).get("art")
+        if art not in (None, "", f"art/{p['id']}.png"):
+            raise SystemExit(f"{p['id']}: episode art is {art!r}, not art/{p['id']}.png; refusing to overwrite")
         if integrated:
             if list(p["size"]) != [1024, 1024]:
                 raise SystemExit(f"{p['id']}: integrated-grid-v1 needs square art; spec size {p['size']}")
@@ -93,16 +104,34 @@ def placed_alpha(L, W, H):
     return np.asarray(full)[..., 3] > 127
 
 
+def _cubic(p0, p1, p2, p3, n=48):
+    t = np.linspace(0, 1, n)[:, None]
+    return ((1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3).tolist()
+
+
 def balloon_masks(d, W, H):
+    """studio.mjs integratedPanel path (display units, size 960) rasterised at art size, stroke 4 incl.; returns
+    (balloon body without the tail triangle, tail triangle)."""
+    S = DISPLAY
     b = d["bubble"]
-    box = np.zeros((H, W), bool)
-    box[int(b["y"] * H):int(np.ceil((b["y"] + b["h"]) * H)), int(b["x"] * W):int(np.ceil((b["x"] + b["w"]) * W))] = True
-    bx, bw, by, bh, ax, ay = b["x"], b["w"], b["y"], b["h"], d["anchorX"], d["anchorY"]
-    start = max(bx + 80 / DISPLAY, min(bx + bw - 110 / DISPLAY, ax))
-    tri = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(tri).polygon([(start * W, (by + bh) * H), (ax * W, ay * H),
-                                 ((start + 30 / DISPLAY) * W, (by + bh) * H)], fill=1)
-    return box, np.asarray(tri).astype(bool)
+    bx, by, bw, bh, ax, ay = b["x"] * S, b["y"] * S, b["w"] * S, b["h"] * S, d["anchorX"] * S, d["anchorY"] * S
+    start = max(bx + 80, min(bx + bw - 110, ax))
+    P = lambda x, y: np.array([x, y], float)
+    pts = [P(bx + bw * .5, by)]
+    pts += _cubic(pts[-1], P(bx + bw * .88, by - 4), P(bx + bw, by + bh * .08), P(bx + bw, by + bh * .48))
+    pts += _cubic(P(bx + bw, by + bh * .48), P(bx + bw + 3, by + bh * .84), P(bx + bw * .86, by + bh), P(start + 30, by + bh))
+    tail = [P(start + 30, by + bh), P(ax, ay), P(start, by + bh)]
+    pts += [tail[1], tail[2]]
+    pts += _cubic(P(start, by + bh), P(bx + bw * .1, by + bh + 2), P(bx, by + bh * .9), P(bx, by + bh * .52))
+    pts += _cubic(P(bx, by + bh * .52), P(bx - 2, by + bh * .12), P(bx + bw * .12, by), P(bx + bw * .5, by))
+    k = (W / S, H / S)
+    sc = lambda q: (float(q[0]) * k[0], float(q[1]) * k[1])
+    sw = max(1, round(4 * k[0]))
+    whole, tri = Image.new("L", (W, H), 0), Image.new("L", (W, H), 0)
+    ImageDraw.Draw(whole).polygon([sc(q) for q in pts], fill=1, outline=1, width=sw)
+    ImageDraw.Draw(tri).polygon([sc(q) for q in tail], fill=1)
+    whole, tri = np.asarray(whole).astype(bool), np.asarray(tri).astype(bool)
+    return whole & ~tri, tri
 
 
 def clearance(man, W, H, panel):
@@ -130,14 +159,21 @@ def export_panel(p, d, ep, ep_dir, use=None, flat=False):
         man, mp = None, None
     else:
         mp = Path(use) if use else pd / f"{pid}__layers.json"
+        if not mp.name.endswith("__layers.json") or not mp.resolve().is_relative_to(pd.resolve()):
+            raise SystemExit(f"{pid}: --use must be a <candidate>__layers.json under {rel(pd)}")
         comp = mp.with_name(mp.name.replace("__layers.json", ".png"))
         man = json.loads(mp.read_text())
+        if sorted(L["id"] for L in man["layers"]) != sorted(p["chars"]):
+            raise SystemExit(f"{pid}: manifest layers {[L['id'] for L in man['layers']]} != spec chars {p['chars']}")
     if not comp.is_file():
         raise SystemExit(f"{pid}: composite {comp} missing")
     img = Image.open(comp).convert("RGB")
     W, H = img.size
+    if [W, H] != list(p["size"]):
+        raise SystemExit(f"{pid}: composite is {W}x{H}, spec size {p['size']}")
     rec = {"panel": pid, "route": "flat" if flat else "layered", "composite": rel(comp),
-           "composite_sha256": sha(comp), "size": [W, H], "spec_panel": p,
+           "composite_sha256": sha(comp), "size": [W, H], "spec_panel": p, "spec_sha256": SPEC_SHA,
+           "seeds": {"target": p["target_seed"], "control": p["control_seed"], "layers": LAYER_SEEDS},
            "models": {"target": "flux3 q8 + refs + bbox" if len(p["chars"]) > 1 else "flux2-4b q8 + A5 LoRA + refs",
                       "layers": "flux2-4b q8 + A5 LoRA + refs (green key)", "plates": "flux3 q8",
                       "lora": "train/loras/A5-step0001320.safetensors"},
@@ -153,13 +189,17 @@ def export_panel(p, d, ep, ep_dir, use=None, flat=False):
         rec.update(manifest=rel(mp), recompose_max_diff=diff)
         pick = json.loads((pd / "pick.json").read_text())
         rec["picks"] = pick["layers"]
+        rec["pick_reasons"] = {who: next(({k: r.get(k) for k in ("seed", "mirrored", "matte", "visible_green", "identity",
+                                                                   "facing", "canon", "pass")}
+                                          for r in rows if r.get("use") == pick["layers"][who]), None)
+                               for who, rows in pick["rows"].items()}
         rec["pick_needs_review"] = pick["needs_review"]
         needs.append("pick_sheet: " + pick["needs_review"]["pick_sheet"])
         needs += [f"mirrored layer: {m}" for m in pick["needs_review"].get("mirrored", [])]
         if use:
             needs.append(f"loop edit exported from {rel(mp)}: judge verdict is not approval")
         panel = next(x for x in ep["panels"] if x["id"] == pid)
-        cl, has_geo = clearance(man, W, H, panel)
+        cl, has_geo = clearance(man, W, H, panel)  # bubble_px = rendered balloon body (fill + stroke), tail_px = tail
         rec["clearance"] = cl
         rec["clearance_geometry"] = "episode dialogue bubble + tail" if has_geo else "none (no dialogue yet)"
         for who, r in cl.items():
@@ -195,6 +235,8 @@ def main():
     ap.add_argument("--allow-flat", nargs="*", default=[])
     a = ap.parse_args()
     spec = yaml.safe_load(open(a.spec))
+    global SPEC_SHA, LAYER_SEEDS
+    SPEC_SHA, LAYER_SEEDS = sha(a.spec), spec.get("layer_seeds", [1, 2, 3, 4])
     ep_dir = Path(a.episode).resolve()
     ep = preflight(spec, ep_dir)
     print("preflight ok:", [p["id"] for p in spec["panels"]])
@@ -202,8 +244,13 @@ def main():
         return 0
     d = Path(a.out) if a.out else ROOT / "runs/layers/episodes" / ep["id"]
     if not a.no_generate:
+        t0 = time.time()
         r = subprocess.run([PY, "scripts/make_layered.py", a.spec, "--out", str(d)], cwd=ROOT)
         print("make_layered exit", r.returncode)
+        if r.returncode not in (0, 3):  # 3 = ran, some panel not layered (status.json says which)
+            raise SystemExit(f"make_layered failed (exit {r.returncode}); nothing exported")
+        if (d / "status.json").stat().st_mtime < t0:
+            raise SystemExit("status.json is older than this run; nothing exported")
     status = json.loads((d / "status.json").read_text())
     use = dict(u.split("=", 1) for u in a.use)
     report = {}
@@ -215,7 +262,10 @@ def main():
             report[pid] = export_panel(p, d, ep, ep_dir, flat=True)["needs_review"]
         else:
             report[pid] = f"NOT EXPORTED: {status.get(pid)}"
-    (ep_dir / "episode.json").write_text(json.dumps(ep, indent=2, ensure_ascii=False) + "\n")
+    ep["updatedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    tmp = ep_dir / f"episode.json.{os.getpid()}.tmp"  # as studio.mjs writeJson: temp file + rename
+    tmp.write_text(json.dumps(ep, indent=2, ensure_ascii=False) + "\n")
+    tmp.replace(ep_dir / "episode.json")
     print(json.dumps(report, indent=2))
     return 0 if all(not isinstance(v, str) for v in report.values()) else 3
 
