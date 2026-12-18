@@ -1000,3 +1000,15 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
 - The template caught a script problem before any art: Dragon's closing line wrapped to 4 lines at the fixed 85px font, and the balloon area only holds 3. Anuj chose "Reading isn't understanding. We've all read the docs."
 - Codex was the independent reviewer for brief, research, story and art plan. Round 1 passed brief, research and story, and sent the art plan back. It asked for evidence of the p4 wrap and pointed out that `bg_ref_box` doesn't reserve the balloon area (it only crops the plate's background reference). Round 2 passed all four. Receipts are in the episode's `reviews/` and `pipeline.py check --through art_plan` passes.
 - Staging: single-character panels P, D, P, D in proven poses (chair+laptop, mug, bean bag+laptop, arms crossed); no gestures.
+- Run: the pick matched my pre-pick labels at TA 14 / FA 0 / FR 1 / TR 1.
+  - The logo gate caught the Apple logo on p3 s1.
+  - The FR is p4 s3, rejected on matte.
+  - All 4 panels were layerable and every manifest is exact.
+- Export measured two balloon overlaps:
+  - p1: the Panda head reached 0.36, under a balloon that ends at 0.41 (7,972 px).
+  - p4: the Dragon horn tips (736 px).
+  - The targets placed the figures higher than "lower half". Single panels have no bbox, so the bbox-top guard never applied.
+  - Fix: one layer-exact loop edit, "a little smaller" (0.85 about the feet), on each, as corrective attempt 1. Overlap is now 0 px. Tail anchors were moved to the measured head points.
+- The renderer centres text vertically. p1's wide first line touched the balloon curve, so I took the largest legal box: x 0.03, y 0.03, w 0.94, h 0.399.
+  - The height is 0.399 and not 0.40 because 0.03 + 0.40 evaluates to 0.43000000000000005, which fails studio's `> 0.43` check.
+- An unreviewed proof render (`runs/stage4/episodes/2026-12-18-context-proof`) was shown to Anuj with the 4 pick sheets. The real render waits for the artwork gate.
