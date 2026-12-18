@@ -1,0 +1,29 @@
+diff --git a/scripts/iterate.py b/scripts/iterate.py
+index 8b24619..0a2b012 100644
+--- a/scripts/iterate.py
++++ b/scripts/iterate.py
+@@ -846,14 +846,22 @@ def candidates(T: Tools, step: dict, src: Path, seeds, rnd: int, out: Path, char
+     lop = layer_op(instr, who) if move_method == "layers" and step["kind"] == "edit" else None
+     if auto and lop not in (None, "remove"):
+         lop = None  # auto: expressions / gestures stay on the blend path (layers 12/16 vs blend 13-15/16)
+-    T.route_log = {"move_method": "auto" if auto else move_method, "routed": move_method, "layer_op": lop, "why": why}
++    # layout op on one character: duo panels always (cut-out / layer); single panels only on the layer route (a
++    # single-panel zoom stays a camera crop). 2026-12-18 fix: single-character layered panels used to fall through to
++    # the whole-panel outpaint while the log said "layers" (S5 screen: no manifest, no review hold).
++    per_char = (step["kind"] in ("scale", "zoom", "move") and who in src_boxes
++                and (duo or (move_method == "layers" and step["kind"] != "zoom")))
++    op = (f"layer_{lop}" if lop else ("layer_move" if move_method == "layers" else move_method) if per_char
++          else "panel_" + step["kind"])
++    T.route_log = {"move_method": "auto" if auto else move_method, "routed": move_method, "layer_op": lop, "why": why,
++                   "op": op}
+     for sd in seeds:
+         p = out / f"r{rnd}-{step['i']}-s{sd}.png"
+         if lop == "remove" and sd != seeds[0]:
+             continue  # deterministic: one candidate (Codex: reported separately from blend's stochastic candidates)
+         if lop:
+             dt = T.layer_edit(src, who, instr, lop, sd, p)
+-        elif step["kind"] in ("scale", "zoom", "move") and duo and who in src_boxes:
++        elif per_char:
+             f = step.get("factor", 1.0) if step["kind"] != "scale" else step["factor"] ** (1 + 0.15 * (rnd - 1))
+             dx = 0.0 if step["kind"] != "move" else (-0.08 if step["side"] == "left" else 0.08) * (1 + 0.5 * (rnd - 1))
+             sc = f if step["kind"] != "move" else 1.0

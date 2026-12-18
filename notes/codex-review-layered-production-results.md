@@ -1,0 +1,4 @@
+CORRECTIONS NEEDED
+
+1. Clarify the canon gate verdict: the logs support “not met,” because S3’s picked panda layer is labeled non-canon, while S5’s picked dragon layer is labeled **indeterminate** (`canon: null`), not explicitly non-canon. The strict requirement that every picked layer pass is still unmet.
+2. The rest of the checked claims and numbers match the logs: S4 dragon residue is 0.546–0.843% (rounded to 0.55–0.84%); blind labels support 8/8 coherent tiles and 4/4 flat targets/controls on canon; emitted manifests and loop exactness records show max diff 0; the S3 chain falls back to blend and holds step 2 for review.

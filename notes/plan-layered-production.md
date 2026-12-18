@@ -99,3 +99,20 @@ preflight (fields, refs exist, bbox order/range, layers = chars). Not adopted, w
 carry `layer` (the source path) besides `rgba`; P3's manifest has it for every layer and recomposes to max diff 0;
 (7) the bboxes follow [top, left, bottom, right] on 0–1000: S3 panda [300, 60, 1000, 440] = left side, same
 convention as the committed S2 dragon box [250, 40, 1000, 450]; (4) load_scene's size is [w, h] like make_panel's.
+
+## Result (screen v1, 2026-12-18; runs/layers/prod/screen, labels notes/figures/layers-prod-screen-labels.jsonl)
+- Layered: S3 yes, S5 yes, S4 no (all 4 dragon seeds fail interior residue 0.55–0.84% vs 0.5%: scattered
+  green-tinted shading pixels inside the grey figure, not visible as green at sheet size; the limit was set on 16
+  positives and is not loosened after seeing this test). Every emitted manifest recomposes exactly (max diff 0).
+- Blind sheets (mine, labelled before the key): all 8 tiles coherent. Canon: S3 layered composites both show an Apple
+  logo on the laptop (the picked panda layer, seed 1; seeds 3–4 have none: the pick rules do not look for logos);
+  S5 layered dragon (seed 2) squat, borderline proportions. Flat targets and controls on canon (4/4).
+- Gate: coherent ≥ 2/3 panels met (2 layered, both coherent); "every picked layer passes canon by eye" NOT MET (S3
+  panda layer off canon: logo; S5 dragon layer undecided, labelled canon: null, borderline proportions; Codex
+  results check: notes/codex-review-layered-production-results.md, corrected wording). Feasibility: the mechanics work; the automatic pick is not a canon check.
+- Loop checks: S3 move/remove/resize: layer ops, removal held, all exact (0). S5 first ran the whole-panel outpaint
+  while logging "layers" (bug: single-character panels skipped the layer branch); fixed in iterate.py (Codex OK,
+  notes/codex-review-layers-single-move.md), rerun: move + resize are layer moves, held, exact 0
+  (S5/loop; the buggy run kept as S5/loop-v1-singlebug). S3 chain: smile (blend) then move → blend fallback, held.
+- Post-hoc fix tried (labelled as such, not the pre-registered screen): S3 + S4 panda pose text now asks for a plain
+  laptop with a blank lid; S3 rerun into runs/layers/prod/screen-v2.

@@ -17,7 +17,7 @@ panels:
     bg_ref_box: [0, 0, 1, 0.14]
     layers:
       panda: {z: 2, props: [chair, laptop], refs: [panda-002-r1-worried-3q, panda-004-p1-excited-3q],
-              pose: "Full body, three-quarter view facing right. Seated in a black office chair with armrests, a laptop open on his lap, looking up, spectacles on, dark hoodie"}
+              pose: "Full body, three-quarter view facing right. Seated in a black office chair with armrests, a plain laptop with a blank lid (no logo) open on his lap, looking up, spectacles on, dark hoodie"}
       dragon: {z: 1, props: [mug], refs: [dragon-007-p2-relaxed-3q, dragon-004-p2-sipping-profile],
                pose: "Full body, three-quarter view facing left. Standing upright, holding a steaming mug in one clawed hand, calm half-lidded eyes"}
     loop_check: ["move the panda to the right", "remove the dragon", "make the dragon a little smaller"]
@@ -39,7 +39,7 @@ panels:
       dragon: {z: 1, props: [], refs: [dragon-002-r1-armscrossed-3q, dragon-004-p4-pointing-3q],
                pose: "Full body, three-quarter view facing right. Standing upright with his arms crossed over his chest, skeptical half-lidded eyes"}
       panda: {z: 2, props: [bean bag, laptop], refs: [panda-004-p3-sheepish-3q, panda-002-r1-worried-3q],
-              pose: "Full body, three-quarter view facing left. Sitting on a large round bean bag, a laptop on his knees, sheepish smile, spectacles on, dark hoodie"}
+              pose: "Full body, three-quarter view facing left. Sitting on a large round bean bag, a plain laptop with a blank lid (no logo) on his knees, sheepish smile, spectacles on, dark hoodie"}
     loop_check: ["move the dragon to the right", "remove the panda", "make the panda a little bigger"]
 
   - id: s5-dragon-window
