@@ -993,3 +993,10 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
 - Fit on old labels: TA 27 / FA 5 / FR 2 / TR 1. Fresh test S12–S15 (labels before the pick): TA 19 / FA 3 / FR 1 /
   TR 1; all 4 layerable, exact; the 3 false accepts are one gesture mismatch (S14 dragon raising a claw instead of
   pointing). Pose/gesture/head/cut-off torso stay human checks on the pick sheet.
+
+## 2026-12-18 — First real episode through the Stage 4 route: "Context"
+- Anuj corrected my first ideas: "dragon is a wiser one, panda is the junior". Pitches now follow the published shape
+  (Panda claim, Dragon question, Panda doubles down, Dragon reframe). He picked "Context".
+- The template caught a script problem before any art: Dragon's closing line wrapped to 4 lines at the fixed 85px font, and the balloon area only holds 3. Anuj chose "Reading isn't understanding. We've all read the docs."
+- Codex was the independent reviewer for brief, research, story and art plan. Round 1 passed brief, research and story, and sent the art plan back. It asked for evidence of the p4 wrap and pointed out that `bg_ref_box` doesn't reserve the balloon area (it only crops the plate's background reference). Round 2 passed all four. Receipts are in the episode's `reviews/` and `pipeline.py check --through art_plan` passes.
+- Staging: single-character panels P, D, P, D in proven poses (chair+laptop, mug, bean bag+laptop, arms crossed); no gestures.
