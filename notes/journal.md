@@ -982,3 +982,14 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   dragon: residue 4, horn tips at the top edge 2), 7 true rejects. The residue limit fails 16/28 dragon vs 0/28
   panda seeds: it is why S4/S11 are not layerable. Loop ops all layer ops and exact. Proposals: derive layer facing
   from the target, judge canon list on layers, dragon residue fix, plate/layer prop ownership.
+
+## 2026-12-18 — Pick rules v3 (Anuj: "go ahead")
+- Found that the green "residue" gate measured spill the matte's despill already removes (0 visible green on every
+  layer), and was the reason S4/S11 were not layerable. Replaced by a visible-green gate on the composited layer.
+- Facing now flips layers when ≥3 of 4 seeds clearly disagree with the target (S6 pandas fixed by mirroring).
+- Judge canon gates calibrated before use: glasses (1/1 caught, 0 false alarms) and logo (5 real logos caught incl.
+  3 I had missed, 0 clear false alarms). Wings/clothing logged only (no negatives).
+- Preflight: a pose that sits/leans must declare its support in the layer props or plate_props (S9 now refused).
+- Fit on old labels: TA 27 / FA 5 / FR 2 / TR 1. Fresh test S12–S15 (labels before the pick): TA 19 / FA 3 / FR 1 /
+  TR 1; all 4 layerable, exact; the 3 false accepts are one gesture mismatch (S14 dragon raising a claw instead of
+  pointing). Pose/gesture/head/cut-off torso stay human checks on the pick sheet.

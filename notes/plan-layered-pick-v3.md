@@ -81,3 +81,18 @@ v2 picked s1 with a logo); S4 becomes layerable (dragon s1, panda s1; unlabelled
 dragon s1 (v2: s2, the squat one).
 What v3 still cannot see: head/pose details, cut-off torsos, horn tips at the edge vs a real cut → pick sheet stays
 mandatory.
+
+## Fresh test of frozen v3 (S12–S15, specs 08ab742, labels 65c6030 before the pick; runs/layers/prod/test-v3)
+| 24 seeds | pick pass | pick fail |
+|---|---|---|
+| labelled usable (20) | 19 | 1 (S12 dragon s1: identity margin −0.048) |
+| labelled unusable (4) | 3 (S14 dragon s2–s4) | 1 (S14 dragon s1, by the top-edge rule, not for its gesture) |
+- All 4 panels layerable; 12/12 emitted manifests recompose exactly. Picked layers: S12, S13, S15 usable; S14 picked
+  dragon s2 = false accept: every S14 dragon raises a claw upward while the target points at the phone (a gesture
+  mismatch no rule measures). Composites (mine, not blind): all 4 read as one drawing.
+- Not exercised by this test: the facing flip (no character had n_neg ≥ 3), and the glasses/logo gates had no
+  negatives to catch (0 false alarms on 12 panda + 12 dragon seeds).
+- Loop checks: every candidate a layer op, exact (all exactness 0); held for review: S12 move + removal, S13 move +
+  resize, S14 removal, S15 move + resize; the judge rejected the S14 dragon move (give_up).
+Conclusion: v3 removes the v2 false rejects that made panels not layerable and catches logos and missing spectacles;
+what remains are pose/gesture/head mismatches and cut-off torsos, which only the human pick sheet catches.

@@ -89,6 +89,11 @@ InternVL3.5-1B, Qwen3-VL-2B and MiniCPM-V-4.6 were dropped (flag everything / do
   smile control 16/16. Default not changed yet (Anuj's call).
 - The judge passed 13/24 bad blend moves and 0/4 good "surprised" blend edits: judge is advisory for these ops.
 - Anuj: "looked fine" (P3 Phase 1 sheet), "fine" (expr-detail + chain sheets): sheet-level, not per-tile labels.
+- Layered production (`scripts/make_layered.py`, opt-in; journal 2026-12-18): target + 4 green layer seeds +
+  automatic pick + FLUX 3 plate + compose; every emitted manifest recomposes exactly. Pick rules v3 on a fresh
+  4-panel test (my labels before the pick): 19 good layers accepted, 1 lost, 3 bad accepted (a gesture mismatch),
+  1 bad rejected; all 4 panels layered. The pick checks matte, identity, facing (flips when the seeds disagree),
+  spectacles and logos; pose, gesture and cut-off torsos stay a human check on the pick sheet.
 
 ## Process lessons (for the articles)
 - Measure what you think you measure: Xet "hangs" were buffered writes (`du` stayed flat); hub `du` undercounts
