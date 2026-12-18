@@ -98,5 +98,6 @@ Anuj: "go with 1" (Stage 4 hookup: opt-in, pick sheet a required check, plan fir
   0.449-0.605. Tails touch the speaker as intended: p1 panda 41 px, p4 dragon 226 px.
 - Composites (claude-visual, not blind): all 4 read as one drawing; p2 panda is larger than in its target (head
   matched placement) with its head top at 0.449; p1/p4 dragons run off the bottom edge (fit_bottom).
-- Pending: studio validate + render (comic repo node_modules missing; `npm ci` needs Anuj's OK), export, loop move +
+- Loop move on p1 ("move the dragon to the left"): layer route, 2/2 candidates judge-accepted, exact (max diff 0),
+  held for review; clearance of r1-1-s101 still 0 bubble px. Pending: studio validate + render (node_modules missing; `npm ci` needs Anuj's OK), export,
   re-export, stale-review fixture, Codex results check.
