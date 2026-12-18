@@ -1,0 +1,17 @@
+## Review
+
+1. **Private bridge, docs-only public change:** The split fits the stated goal. The proposed public docs describe a local artwork route and review requirements; they need not include private paths or model details. The plan’s provenance is intended for the ignored local episode, and it explicitly avoids absolute paths. Keep exported provenance and run artifacts out of the public repo, and inspect staged files before any push, as `docs/security.md` requires.
+
+   One data-exposure issue to account for: `run.py` sends run configuration to Trackio by default, including the command, working directory, tags, machine/package details and comic repo revision; watched images can also be uploaded. So “nothing leaves the laptop” in `iterate.py` does not cover runs launched through `run.py`. The plan should state whether Trackio is enabled for this hookup and avoid private paths or samples in telemetry if that matters.
+
+2. **Balloon region and clearance:** The upper-43% claim is correct: `studio.mjs` constrains the bubble box to `y + h <= 0.43`; its integrated renderer draws the balloon and tail using those bubble coordinates and the dialogue anchor. The plan’s `bbox top >= 450` gives a nominal 3-point gap below that maximum, and its alpha check flags character pixels above `0.42·H`. Those are useful checks, but they do not prove the rendered balloon is clear: they do not compare the actual artwork against each panel’s bubble and tail geometry. Keep the visual review of the rendered page as a required check. Also ensure “upper area clear” is a generation instruction, not treated as evidence of clearance.
+
+3. **Validation and hookup coverage:** Square two-shots and bbox tops at or below the lower-55% region appear supported by the generation path: duo panels accept the requested size and bbox, and composition uses `fit_bottom` when the target character box reaches the bottom. But the plan needs a bridge-level run to establish that this particular square two-shot layout works; `make_layered.py` itself does not validate the comic repo’s bubble or episode contract.
+
+   The bridge must supply or preserve fields that the plan does not mention: `selectedAngle` must be set before render; each integrated panel needs exactly one dialogue item with valid `speaker`, nonempty `text`, `anchorX`, `anchorY`, and `bubble` coordinates; and `copyrightYear`, if present, must be an integer from 1900–9999. An absent year is accepted, but the footer defaults to 2026.
+
+   The stale-review claim is right **when** a `pipeline.json` review receipt exists: `pipeline.py` snapshots panel art and declared stage artifacts by hash. Re-exporting changed art makes the artwork review stale. The planned hookup episode has no `pipeline.json`, so it cannot demonstrate stale-review behavior; either test that separately with a pipeline-enabled fixture or describe it as a code-backed expectation, not a hookup pass criterion.
+
+The hookup checks cover generation, export, validation, and rendering mechanics. For stronger evidence, add a focused check for the pipeline-enabled stale-review behavior and inspect the rendered composition after re-export. The plan’s existing whole-page and phone-width visual review remains necessary.
+
+AGREE WITH CHANGES (account for Trackio telemetry; supply the full episode/dialogue contract; distinguish nominal bbox/alpha clearance from rendered clearance; test stale reviews with a pipeline-enabled fixture).
