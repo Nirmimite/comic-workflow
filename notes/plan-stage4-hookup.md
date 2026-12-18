@@ -81,3 +81,22 @@ Anuj: "go with 1" (Stage 4 hookup: opt-in, pick sheet a required check, plan fir
 4. Stale reviews: tested on a separate pipeline-enabled fixture (a copy of the test episode with pipeline.json and
    a hand-filled artwork receipt marked as a fixture): `pipeline.py check --through artwork` passes, then a
    re-export after a loop move makes it fail with "review stale". Pass criterion (5) becomes this test.
+
+## Result so far (2026-12-18; runs/layers/episodes/2026-12-18-stage4-hookup, labels notes/figures/stage4-hookup-labels.jsonl)
+- Preflight: both bad specs rejected before any model (non-square p1; panda bbox top 300); an episode dir outside
+  the allowed roots rejected.
+- Targets: all 4 square targets kept the figures in the lower half under an empty wall (FLUX 3 bbox two-shots and
+  the 4B single route both followed "upper half empty").
+- Pick (frozen v3, labels committed before it): 24 seeds, labelled usable 23 / unusable 1.
+  TA 22, FR 1 (p1 panda s1: judge logo gate "yes" on the faint round mark I called minor), FA 1 (p4 panda s3: pose
+  mismatch, frontal with the laptop centred; the known gap; not picked, s1 was), TR 0.
+  Facing flip exercised for the first time: p2 panda n_neg 4 / n_pos 0 -> all mirrored; matches my labels (all 4
+  face left, target faces right). Picks: p1 panda s2 + dragon s1, p2 panda s1 (mirrored), p3 dragon s1, p4 dragon s1 +
+  panda s1. 4/4 layered; every manifest recomposes exactly (max diff 0).
+- Clearance (exact, bubble h 0.30 in the test episode): bubble overlap 0 px on all 4 panels. Highest character
+  pixel: p3 dragon horn tips at y 0.418 (0.01% of its alpha above 0.42 -> flagged above_balloon_line), others
+  0.449-0.605. Tails touch the speaker as intended: p1 panda 41 px, p4 dragon 226 px.
+- Composites (claude-visual, not blind): all 4 read as one drawing; p2 panda is larger than in its target (head
+  matched placement) with its head top at 0.449; p1/p4 dragons run off the bottom edge (fit_bottom).
+- Pending: studio validate + render (comic repo node_modules missing; `npm ci` needs Anuj's OK), export, loop move +
+  re-export, stale-review fixture, Codex results check.
