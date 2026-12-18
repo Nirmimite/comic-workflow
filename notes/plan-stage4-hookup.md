@@ -113,10 +113,20 @@ Anuj: "go with 1" (Stage 4 hookup: opt-in, pick sheet a required check, plan fir
   centre); tip_dist > 0.03 -> needs_review `tail_off_speaker`. It flags exactly p2 (0.047) and p3 (0.056); p1/p4
   0.0002/0.0003. Fixture anchors set from the hints, re-export (0 flags), re-render (renders/b33e153c2b088730): all
   four tails land on their speakers.
-- Stale-review test (scripts/stage4_stale_review_test.py; fixture receipts filled by the script and labelled as
+- Stale-review mechanics test (scripts/stage4_stale_review_test.py; synthetic receipts, so it shows a change
+  invalidates a recorded receipt, not that a genuine review passed; fixture receipts filled by the script and labelled as
   such): pipeline check --through artwork passes, re-export p1 from the loop candidate r1-1-s101 (provenance records
   "loop edit exported ... judge verdict is not approval"), check fails "review stale: artifacts or contract changed".
   PASS.
 - Pass criteria: (1) yes, (2) yes 4/4 exact, (3) yes 0 bubble px (p3 horn tips flagged above 0.42), (4) yes after the
   fixture-text fix, (5) yes, (6) rendered page labelled by me, shown to Anuj. Pending: Codex results check, the
   public docs change (needs Anuj's OK), who signs the pick sheet.
+
+## Codex results check (notes/codex-review-stage4-results.md: AGREE WITH CHANGES)
+Adopted: the stale-review test is a mechanics test (synthetic receipts); tip_dist matters only for the speaker (the
+p1 dragon 0.379 and p4 panda 0.319 are non-speaker distances, never flagged); the rendered-page labels are mine
+(render.json visualReview stays "pending"; nothing records approval). Not adopted, with evidence: (a) "p1 panda s1
+accepted by the judge": pick.json p1 panda row seed 1 has pass.canon false (logo answer "yes", expected no) and the
+pick is s2, so it is a false reject as written; (b) "anchorX/anchorY is the bubble anchor, not the tail tip": in
+studio.mjs:176 the balloon path runs `L ${ax} ${ay}` with ax = anchorX*size, ay = anchorY*size, so the anchor is
+the tail tip.
