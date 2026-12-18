@@ -962,3 +962,18 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   README with label provenance; MANIFEST.jsonl with sha256). Verified after upload: private = True, every manifest
   file present with matching size and sha256 (1,047 remote = 1,044 + README, MANIFEST, .gitattributes).
   Run runs/20261218-063656-hf-eval-upload, 175 s. Codex pre-upload check: notes/codex-review-hf-eval.md.
+
+## 2026-12-18 — Layered production panels: make_layered.py screen
+- `scripts/make_layered.py` (opt-in) builds target + control, green layers (4 seeds), automatic pick, FLUX 3 plates,
+  compose, exactness check, blind sheet. Plan + 3 Codex reviews in notes/plan-layered-production.md.
+- Pick rules v1 rejected all 16 labelled-good P3/S2 seeds (calibration); v2 (interior residue, own-vs-other identity,
+  DINO mirror facing) passes 15/16, the reject being a horn-tip crop I had missed.
+- Screen (S3, S4, S5, specs fixed before running): S3 and S5 layered, every manifest exact; S4 not layerable (dragon
+  interior residue 0.55–0.84% vs 0.5%; limit not loosened after the fact). Blind sheets: all tiles coherent, but the
+  S3 picked panda layer has an Apple logo on the laptop (pick rules don't check logos) and S5's dragon is squat.
+  Canon gate not met.
+- Bug found by the S5 loop check: single-character panels ran the whole-panel outpaint while logging "layers";
+  fixed, rerun shows layer moves, held, exact.
+- Post-hoc: laptop pose text now asks for a blank lid; S3 rerun in runs/layers/prod/screen-v2.
+- Screen v2 (S3): blank-lid pose text removed the logo on all 4 panda seeds (picked seed: faint round mark only);
+  layered and exact.

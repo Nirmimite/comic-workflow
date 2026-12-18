@@ -116,3 +116,7 @@ convention as the committed S2 dragon box [250, 40, 1000, 450]; (4) load_scene's
   (S5/loop; the buggy run kept as S5/loop-v1-singlebug). S3 chain: smile (blend) then move → blend fallback, held.
 - Post-hoc fix tried (labelled as such, not the pre-registered screen): S3 + S4 panda pose text now asks for a plain
   laptop with a blank lid; S3 rerun into runs/layers/prod/screen-v2.
+- Screen v2 (S3 only, post-hoc pose fix): layered, picks panda s1 + dragon s2, plate s1, all manifests exact (0).
+  The Apple logo is gone from all 4 panda seeds; the picked seed keeps a faint plain round mark on the lid (minor).
+  Composites coherent. Not blind (I knew the v1 layout). The general gap stays: the pick has no logo/prop canon check,
+  so pose text has to rule logos out, and a human looks at the pick sheet.
