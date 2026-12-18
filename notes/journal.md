@@ -957,3 +957,8 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   over the panda's black ear, so it vanished; the board is now shorter). New `label` (ink multiplied onto the prop)
   and `note` overlays in letter_page.py. Balloon placement byte-identical to v3. Not possible without new art: book
   spines (our books show page edges), the poster (p2 has no wall), p3 books, p4 mug.
+- Eval dataset uploaded (Anuj: "Full set, private"): private HF dataset <personal>/dpvd-eval, 1,044 files, 1.26 GB
+  (labels, the 654 labelled images, blind sheets/keys, layer manifests + sources, eval prompts/scores, refs, queues;
+  README with label provenance; MANIFEST.jsonl with sha256). Verified after upload: private = True, every manifest
+  file present with matching size and sha256 (1,047 remote = 1,044 + README, MANIFEST, .gitattributes).
+  Run runs/20261218-063656-hf-eval-upload, 175 s. Codex pre-upload check: notes/codex-review-hf-eval.md.
