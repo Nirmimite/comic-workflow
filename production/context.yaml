@@ -1,0 +1,62 @@
+# Episode "Context" (comic repo .local/episodes/2026-12-18-context), written before any run.
+# integrated-grid-v1: square 1024 art; balloons end at 0.41 (p1, p4), 0.21 (p2), 0.31 (p3) of the panel.
+# Every figure sits in the lower part (bbox top >= 450); plates ask for a calm empty upper half.
+# Single-character panels alternating P, D, P, D (as published 004). Panda in the left column faces right,
+# Dragon in the right column faces left, so they talk across the gutter. One office throughout.
+layer_seeds: [1, 2, 3, 4]
+panels:
+  - id: p1
+    chars: [panda]
+    size: [1024, 1024]
+    target_seed: 1
+    control_seed: 2
+    refs: [panda-004-p1-excited-3q, panda-002-r1-worried-3q]
+    text: "Wide shot, three-quarter view facing right. Dev Panda small in the lower half of the frame, seated in a black office chair with a plain laptop with a blank lid open on his lap, leaning forward, beaming with excitement, spectacles on, dark hoodie; a large calm empty plain wall fills the whole upper half; a wooden floor at the bottom."
+    plate: "Wide shot of an empty office: a large calm empty plain wall filling the upper half, a low window on the left, a wooden floor at the bottom"
+    plate_props: [floor]
+    bg_ref_box: [0, 0, 1, 0.4]
+    layers:
+      panda: {z: 1, props: [chair, laptop], support: chair, refs: [panda-004-p1-excited-3q, panda-002-r1-worried-3q],
+              pose: "Full body, three-quarter view facing right. Seated in a black office chair with armrests, a plain laptop with a blank lid (no logo) open on his lap, leaning forward, beaming with excitement, spectacles on, dark hoodie"}
+
+  - id: p2
+    chars: [dragon]
+    size: [1024, 1024]
+    target_seed: 1
+    control_seed: 2
+    refs: [dragon-004-p2-sipping-profile, dragon-007-p2-relaxed-3q]
+    text: "Wide shot, three-quarter view facing left. Vibe Dragon small in the lower half of the frame, standing holding a steaming plain mug, calm half-lidded eyes, composed; a large calm empty plain wall fills the whole upper half; a wooden floor at the bottom."
+    plate: "Wide shot of an empty office: a large calm empty plain wall filling the upper half, a low window on the right, a wooden floor at the bottom"
+    plate_props: [floor]
+    bg_ref_box: [0, 0, 1, 0.4]
+    layers:
+      dragon: {z: 1, props: [mug], refs: [dragon-004-p2-sipping-profile, dragon-007-p2-relaxed-3q],
+               pose: "Full body, three-quarter view facing left. Standing upright, holding a steaming plain mug in one clawed hand, calm half-lidded eyes, composed"}
+
+  - id: p3
+    chars: [panda]
+    size: [1024, 1024]
+    target_seed: 1
+    control_seed: 2
+    refs: [panda-004-p3-sheepish-3q, panda-004-p1-excited-3q]
+    text: "Wide shot, three-quarter view facing right. Dev Panda small in the lower half of the frame, leaning back on a large round bean bag with a plain laptop with a blank lid on his knees, smug satisfied smile, spectacles on, dark hoodie; a large calm empty plain wall fills the whole upper half; a rug on a wooden floor at the bottom."
+    plate: "Wide shot of an empty cosy office corner: a large calm empty plain wall filling the upper half, a rug on a wooden floor at the bottom"
+    plate_props: [floor, rug]
+    bg_ref_box: [0, 0, 1, 0.4]
+    layers:
+      panda: {z: 1, props: [bean bag, laptop], support: bean bag, refs: [panda-004-p3-sheepish-3q, panda-004-p1-excited-3q],
+              pose: "Full body, three-quarter view facing right. Leaning back on a large round bean bag, a plain laptop with a blank lid (no logo) on his knees, smug satisfied smile, spectacles on, dark hoodie"}
+
+  - id: p4
+    chars: [dragon]
+    size: [1024, 1024]
+    target_seed: 1
+    control_seed: 2
+    refs: [dragon-002-r1-armscrossed-3q, dragon-007-p2-relaxed-3q]
+    text: "Wide shot, three-quarter view facing left. Vibe Dragon small in the lower half of the frame, standing upright with his arms crossed over his chest, dry kind half-smile, half-lidded eyes; a large calm empty plain wall fills the whole upper half; a wooden floor at the bottom."
+    plate: "Wide shot of an empty office: a large calm empty plain wall filling the upper half, a low window on the right, a wooden floor at the bottom"
+    plate_props: [floor]
+    bg_ref_box: [0, 0, 1, 0.4]
+    layers:
+      dragon: {z: 1, props: [], refs: [dragon-002-r1-armscrossed-3q, dragon-007-p2-relaxed-3q],
+               pose: "Full body, three-quarter view facing left. Standing upright with his arms crossed over his chest, dry kind half-smile, half-lidded eyes"}

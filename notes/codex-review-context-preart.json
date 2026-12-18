@@ -1,0 +1,117 @@
+{
+  "brief": {
+    "status": "pass",
+    "checks": {
+      "intent": {
+        "result": "pass",
+        "evidence": "brief.json fields topic, thesis, selectedAngle, and storyPromise define the Context episode and preserve the user-approved premise."
+      },
+      "format": {
+        "result": "pass",
+        "evidence": "brief.json specifies four panels, 2×2 Z order, integrated-grid-v1, 2048×2048 master, and a 390px preview."
+      },
+      "references": {
+        "result": "pass",
+        "evidence": "brief.json names Tool Addiction and Fairness for style/identity and 003 Cheap Agents plus 006 The Calculator for story shape; it explicitly excludes the Calculator robe from canon."
+      },
+      "footer": {
+        "result": "pass",
+        "evidence": "brief.json footerLeft is “Dev Panda & Vibe Dragon | in the AI era” and footerRight is “© 2026 Anuj Sadani,” matching episode-format.md's integrated-grid-v1 footer rules and copyrightYear 2026."
+      },
+      "acceptance": {
+        "result": "pass",
+        "evidence": "brief.json acceptance criteria cover exact approved dialogue, character roles, art requirements, balloon clearance, pick-sheet signoff, phone preview, and no publication."
+      }
+    },
+    "unresolved": [],
+    "limitations": []
+  },
+  "research": {
+    "status": "pass",
+    "checks": {
+      "sources": {
+        "result": "pass",
+        "evidence": "research.md identifies the codebase, model, and office as fictional, and states the comic makes no news or numeric claims."
+      },
+      "claims": {
+        "result": "pass",
+        "evidence": "research.md classifies p1/p3 as fictional events or in-character boast and p4 as opinion; it explicitly says the background Lost in the Middle paper is not stated or relied upon."
+      },
+      "uncertainty": {
+        "result": "pass",
+        "evidence": "research.md qualifies its background note: results vary by model and task, and newer models may behave differently."
+      },
+      "fiction": {
+        "result": "pass",
+        "evidence": "research.md separates invented team/codebase/scene from the comic’s claims; no factual premise requiring external verification is presented."
+      }
+    },
+    "unresolved": [],
+    "limitations": []
+  },
+  "story": {
+    "status": "pass",
+    "checks": {
+      "stakes_and_causality": {
+        "result": "pass",
+        "evidence": "story.md panel table gives Panda’s desire for credit in p1, Dragon’s understanding question in p2, Panda’s speed-based non-answer in p3, and Dragon’s reading/comprehension reframe in p4."
+      },
+      "reversal_and_payoff": {
+        "result": "pass",
+        "evidence": "story.md explains that p3 answers speed rather than understanding, and p4 turns the point back on human readers with “We've all read the docs.”"
+      },
+      "voices": {
+        "result": "pass",
+        "evidence": "story.md describes Panda as proud and exclamatory and Dragon as questioning then aphoristic; the episode dialogue assigns Panda the boasts and Dragon the probing question and close."
+      },
+      "visual_action": {
+        "result": "pass",
+        "evidence": "story.md distinguishes p1’s forward-leaning excitement from p3’s relaxed bean-bag confidence, while Dragon remains upright and composed in p2 and p4."
+      },
+      "wise_dragon_correction": {
+        "result": "pass",
+        "evidence": "brief.json binds Anuj’s correction that Dragon is wiser and Panda is junior; story.md makes Dragon’s question expose the gap in Panda’s claim, with no Dragon error."
+      }
+    },
+    "unresolved": [],
+    "limitations": [
+      "This is an editorial assessment of the script and beats, not a prediction of audience response."
+    ]
+  },
+  "art_plan": {
+    "status": "revise",
+    "checks": {
+      "composition": {
+        "result": "pass",
+        "evidence": "art_plan.md and layered-spec.yaml specify a 2×2 Z-order page with alternating Panda/Dragon panels, lower-half figures, and left/right facing directions consistent with the brief."
+      },
+      "identity_and_acting": {
+        "result": "pass",
+        "evidence": "layered-spec.yaml names Panda spectacle/hoodie references and Dragon arms-crossed, sipping, and relaxed references; poses match the brief’s role and acting requirements."
+      },
+      "reference_match": {
+        "result": "pass",
+        "evidence": "art_plan.md assigns graphite-and-ink warm-paper style to Tool Addiction/Fairness and identity to the named crops; the supplied tool capability facts support the four planned poses."
+      },
+      "lettering_feasibility": {
+        "result": "revise",
+        "evidence": "episode.json uses bubble heights p1 .38, p2 .18, p3 .28, p4 .38. At 85px and a 0.92×960−100=783.2px wrap width, studio.mjs requires p1 3 lines ×100.3px ≤ .38×960−52=312.8px (fits), p2 1 line ≤120.8px (fits), p3 2 lines ≤216.8px (fits), and p4 3 lines ≤312.8px (fits only if the renderer wraps it to three lines). art_plan.md asserts three lines for p4, but does not show the actual wrap result; validate the renderer’s measured wrap before approval. All bubble bottoms are within the upper 43%."
+      },
+      "spec_prompt_consistency": {
+        "result": "revise",
+        "evidence": "episode.json scene fields say “upper half clear” while layered-spec.yaml text prompts reserve a calm empty upper half, but the layered-spec plate prompts reserve only y=0–0.4 via bg_ref_box [0,0,1,0.4]. That leaves the bottom of p1/p4 balloons, which extend to y=.41, without explicit plate coverage."
+      },
+      "text_and_logos": {
+        "result": "pass",
+        "evidence": "layered-spec.yaml requests blank laptop lids and a plain mug; the spec’s text prompts do not request readable text or logos, consistent with brief.json acceptance."
+      }
+    },
+    "unresolved": [
+      "Confirm the actual p4 wrap using the renderer’s wrap function or a rendered SVG; if it exceeds three lines or the calculated height, ask Anuj before changing the approved dialogue.",
+      "Align the plate/background reservation with the balloon boxes through y=.41, or document how the compositor/tool guarantees a clear balloon area."
+    ],
+    "limitations": [
+      "No artwork, provenance, pick sheets, rendered page, or 390px preview exists in the listed episode artifacts, so actual balloon clearance, tail placement, identity, and readability cannot yet be reviewed."
+    ]
+  }
+}
