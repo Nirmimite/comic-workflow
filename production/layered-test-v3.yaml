@@ -1,0 +1,71 @@
+# Fresh test of frozen pick rules v3 (notes/plan-layered-pick-v3.md), written before any run. Not S3-S11.
+layer_seeds: [1, 2, 3, 4]
+panels:
+  - id: s12-stool-tablet
+    chars: [dragon, panda]
+    size: [1152, 768]
+    target_seed: 1
+    control_seed: 2
+    refs: [dragon-007-p2-relaxed-3q, dragon-002-r2-explaining-profile, panda-004-p1-excited-3q, panda-002-r1-worried-3q]
+    text: "Medium wide shot. Vibe Dragon on the LEFT sitting on a tall wooden stool, reading a thick book, calm; Dev Panda on the RIGHT standing, holding up a plain tablet with a blank back, excited, spectacles on; an office; they do not touch; empty space along the top."
+    bbox:
+      - {id: dragon, bbox: [180, 60, 1000, 460], desc: "Vibe Dragon sitting on a tall stool reading a book, wingless, no clothing"}
+      - {id: panda, bbox: [300, 580, 1000, 920], desc: "Dev Panda standing, holding up a tablet, spectacles on, dark hoodie"}
+    plate: "Medium wide shot of an empty office: a plain wall with a framed abstract picture, a window on the right, a wooden floor at the very bottom"
+    plate_props: [floor]
+    bg_ref_box: [0, 0, 1, 0.14]
+    layers:
+      dragon: {z: 1, props: [stool, book], support: stool, refs: [dragon-007-p2-relaxed-3q, dragon-002-r2-explaining-profile],
+               pose: "Full body, three-quarter view facing right. Sitting on a tall wooden stool, reading a thick book held in both clawed hands, calm half-lidded eyes"}
+      panda: {z: 2, props: [tablet], refs: [panda-004-p1-excited-3q, panda-002-r1-worried-3q],
+              pose: "Full body, three-quarter view facing left. Standing, holding up a plain tablet with a blank back (no logo) in both paws, excited open smile, spectacles on, dark hoodie"}
+    loop_check: ["move the panda to the right", "remove the dragon"]
+
+  - id: s13-dragon-box
+    chars: [dragon]
+    size: [1024, 1024]
+    target_seed: 1
+    control_seed: 2
+    refs: [dragon-004-p4-pointing-3q, dragon-007-p2-relaxed-3q]
+    text: "Full body shot, three-quarter view facing right. Vibe Dragon walking to the right carrying a large plain cardboard box in both arms, tail behind him, determined look."
+    plate: "Full shot of an empty office hallway: plain walls, a closed door on the left, a wooden floor at the bottom"
+    plate_props: [floor]
+    bg_ref_box: [0, 0, 0.3, 1]
+    layers:
+      dragon: {z: 1, props: [box], refs: [dragon-004-p4-pointing-3q, dragon-007-p2-relaxed-3q],
+               pose: "Full body, three-quarter view facing right. Walking, carrying a large plain cardboard box in both arms, tail behind him, determined look"}
+    loop_check: ["move the dragon to the left", "make the dragon a little smaller"]
+
+  - id: s14-phone-point
+    chars: [panda, dragon]
+    size: [1152, 768]
+    target_seed: 1
+    control_seed: 2
+    refs: [panda-004-p3-sheepish-3q, panda-002-r1-worried-3q, dragon-004-p4-pointing-3q, dragon-002-r1-armscrossed-3q]
+    text: "Medium wide shot. Dev Panda on the LEFT standing, looking down at a plain smartphone with a blank back in his paws, sheepish; Vibe Dragon on the RIGHT standing and pointing one claw at the phone, raised eyebrow; an office; empty space along the top."
+    bbox:
+      - {id: panda, bbox: [280, 80, 1000, 440], desc: "Dev Panda standing with a phone, spectacles on, dark hoodie"}
+      - {id: dragon, bbox: [150, 560, 1000, 940], desc: "Vibe Dragon standing, pointing, wingless, no clothing"}
+    plate: "Medium wide shot of an empty office: a plain wall with a wall clock, a bookshelf at the far right, a wooden floor at the very bottom"
+    bg_ref_box: [0, 0, 1, 0.14]
+    layers:
+      panda: {z: 1, props: [phone], refs: [panda-004-p3-sheepish-3q, panda-002-r1-worried-3q],
+              pose: "Full body, three-quarter view. Standing, looking down at a plain smartphone with a blank back (no logo) in his paws, sheepish smile, spectacles on, dark hoodie"}
+      dragon: {z: 1, props: [], refs: [dragon-004-p4-pointing-3q, dragon-002-r1-armscrossed-3q],
+               pose: "Full body, three-quarter view. Standing, pointing one claw forward, raised eyebrow"}
+    loop_check: ["move the dragon to the left", "remove the panda"]
+
+  - id: s15-panda-floor
+    chars: [panda]
+    size: [1024, 1024]
+    target_seed: 1
+    control_seed: 2
+    refs: [panda-004-p3-sheepish-3q, panda-004-p1-excited-3q]
+    text: "Full body shot, three-quarter view facing left. Dev Panda sitting cross-legged on the floor with a plain laptop with a blank lid on his lap, typing, focused, spectacles on, dark hoodie."
+    plate: "Full shot of an empty living room corner: a sofa against the back wall, a rug on a wooden floor in the lower half"
+    plate_props: [floor, rug]
+    bg_ref_box: [0, 0, 1, 0.3]
+    layers:
+      panda: {z: 1, props: [laptop], support: floor, refs: [panda-004-p3-sheepish-3q, panda-004-p1-excited-3q],
+              pose: "Full body, three-quarter view facing left. Sitting cross-legged on the floor, a plain laptop with a blank lid (no logo) on his lap, typing, focused, spectacles on, dark hoodie"}
+    loop_check: ["move the panda to the right", "make the panda a little smaller"]
