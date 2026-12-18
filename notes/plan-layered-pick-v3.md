@@ -92,7 +92,10 @@ mandatory.
   mismatch no rule measures). Composites (mine, not blind): all 4 read as one drawing.
 - Not exercised by this test: the facing flip (no character had n_neg ≥ 3), and the glasses/logo gates had no
   negatives to catch (0 false alarms on 12 panda + 12 dragon seeds).
-- Loop checks: every candidate a layer op, exact (all exactness 0); held for review: S12 move + removal, S13 move +
-  resize, S14 removal, S15 move + resize; the judge rejected the S14 dragon move (give_up).
-Conclusion: v3 removes the v2 false rejects that made panels not layerable and catches logos and missing spectacles;
+- Loop checks: every candidate a layer op, exact (all exactness 0); judge-accepted and needs_review: S12 move, S13 move +
+  resize, S15 move + resize; S12 and S14 removals held by the layer-removal rule (the judge does not score
+  removals); the judge rejected the S14 dragon move (give_up).
+Conclusion (the v2 comparison comes from the S3–S11 refit, not this test): v3 removes the v2 false rejects that
+made panels not layerable and catches logos and missing spectacles;
 what remains are pose/gesture/head mismatches and cut-off torsos, which only the human pick sheet catches.
+(Codex results check: notes/codex-review-layered-pick-v3-test.md; its 2 wording corrections applied.)
