@@ -21,7 +21,12 @@ Pick rules (fail closed: an error or missing value fails the seed):
   full figures score lower than close-up crops, and the judge called the right-facing S2 dragon left-facing.
   v2 passes 15/16 (the reject, P3 dragon s3, has its horn tips cut by the top edge: a correct reject); calibrated
   on positives only, so false accepts are untested until the new panels.
-  pose/expression/props: NOT checked automatically -> pick sheet for human review
+  v3 (notes/plan-layered-pick-v3.md, after the 6-panel validation): residue on the keyed source is diagnostic only
+  (despill removes it; it made S4/S11 not layerable); gate = visible green on the composited layer < 0.1%.
+  Facing: per character n_neg/n_pos = seeds with DINO margin < -0.01 / > +0.01; flip all (mirror files) iff
+  n_neg >= 3 and n_pos == 0, else a seed with margin < -0.01 fails. Canon questions (judge, strict yes/no) are
+  logged for every seed; only those in CANON_GATES gate (set from runs/layers/prod/canon-calibration.jsonl).
+  pose/expression/props/cut-off torso: NOT checked automatically -> pick sheet is a mandatory human review
 Plates: lowest seed with no duplicated layer prop (judge counts from compose); tone guard logged only.
 """
 import argparse
@@ -42,6 +47,13 @@ GREEN = ("Isolated alone on a flat solid bright green (#00ff00) chroma-key backg
 PLATE_TAIL = " No characters, no people, no animals. No text, no speech bubbles."
 PAPER = (236, 231, 220)
 STEPS = ["target", "green", "pick", "plates", "compose", "check", "sheet"]
+CANON_Q = {"glasses": ("panda", "Is the panda wearing glasses?", True),
+           "logo": ("both", "Is there a logo, brand symbol or any text visible?", False),
+           "wings": ("dragon", "Does the dragon have wings?", False),
+           "clothing": ("dragon", "Is the dragon wearing clothing?", False)}
+CANON_GATES = {"glasses", "logo"}  # calibration 2026-12-18 (plan v3); wings, clothing logged only (no negatives)
+SUPPORT_RE = r"\b(lean|leans|leaning|sit|sits|sitting|seated|resting|rests on|rest on|kneel|kneeling|perch|perched)\b"
+FACE_EPS = 0.01
 
 
 def rel(p):
@@ -91,6 +103,20 @@ def green_residue(src: Image.Image, layer: Image.Image):
     return float((g & a).sum() / max(a.sum(), 1))
 
 
+def visible_green(layer: Image.Image):
+    """share of the COMPOSITED layer's interior (alpha > 127, eroded 7 px) that is visibly green (Lab 128-a* > 6)."""
+    import cv2
+    a = cv2.erode((np.asarray(layer.getchannel("A")) > 127).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    lab = cv2.cvtColor(np.asarray(layer.convert("RGB")), cv2.COLOR_RGB2LAB).astype(np.float32)
+    return float((((128.0 - lab[..., 1]) > 6) & a).sum() / max(a.sum(), 1))
+
+
+def strict_yesno(J, img, q):
+    raw = J.ask(img, q + "\nAnswer with one word: yes or no.", max_tokens=8)[0].strip()
+    t = raw.lower()
+    return (True if t.startswith("yes") else False if t.startswith("no") else None), raw[:40]
+
+
 def on_paper(layer: Image.Image):
     bg = Image.new("RGB", layer.size, PAPER)
     bg.paste(layer, (0, 0), layer)
@@ -124,36 +150,66 @@ def pick_layer(J, target: Path, tgt_chars, who, seeds_layers, d: Path):
         cp = d / f"target-crop-{who}.png"
         crop.save(cp)
         t_face = crop
-    thr = {"rule": "id_margin > 0"}  # v1 p10-of-published-crops rule dropped (see docstring)
-    pick = None
-    for seed, src, lp in seeds_layers:
+    thr = {"rule": "v3", "face_eps": FACE_EPS, "canon_gates": sorted(CANON_GATES)}
+    from PIL import ImageOps
+    rows = []
+    for seed, src, lp in seeds_layers:  # pass 1: metrics on the generated orientation
         row = {"char": who, "seed": seed, "layer": rel(lp)}
         try:
             L = Image.open(lp).convert("RGBA")
-            mc = matte_checks(L)
-            row["matte"] = mc
-            res = green_residue(Image.open(src), L)
-            row["green_residue"] = round(res, 5)
-            ok_matte = (mc.get("dominant_frac", 0) >= 0.95 and res < 0.005 and not any(mc.get("edge", {}).values())
-                        and mc.get("why") is None)
+            row["matte"] = matte_checks(L)
+            row["green_residue_src"] = round(green_residue(Image.open(src), L), 5)  # diagnostic (v3)
+            row["visible_green"] = round(visible_green(L), 5)
             fp = d / f"layer-{who}-s{seed}-on-paper.png"
             on_paper(L).save(fp)
-            ids = id_scores(Image.open(fp).convert("RGB"), who)
-            row["identity"] = ids
-            ok_id = ids["id_margin"] > 0
+            row["identity"] = id_scores(Image.open(fp).convert("RGB"), who)
             if t_face is None:
                 raise ValueError(f"judge did not locate {who} in the target")
             row["facing"] = facing_dino(Image.open(fp).convert("RGB"), t_face)
-            ok_face = row["facing"]["ok"]
-            row["pass"] = {"matte": ok_matte, "identity": ok_id, "facing": ok_face}
-            row["ok"] = ok_matte and ok_id and ok_face
+            row["facing"]["margin"] = round(row["facing"]["sim_same"] - row["facing"]["sim_mirror"], 4)
+        except Exception as e:  # fail closed
+            row["error"] = repr(e)[:200]
+        rows.append(row)
+    ms = [r["facing"]["margin"] for r in rows if "facing" in r]
+    n_neg, n_pos = sum(m < -FACE_EPS for m in ms), sum(m > FACE_EPS for m in ms)
+    flip = n_neg >= 3 and n_pos == 0
+    orient = {"n_neg": n_neg, "n_pos": n_pos, "flip": flip}
+    log(d, {"event": "orientation", "char": who, **orient})
+    pick = None
+    for (seed, src, lp), row in zip(seeds_layers, rows):
+        try:
+            if "error" in row:
+                raise RuntimeError(row["error"])
+            mc, m = row["matte"], row["facing"]["margin"]
+            use = Path(lp)
+            fp = d / f"layer-{who}-s{seed}-on-paper.png"
+            if flip:
+                use = Path(lp).with_name(Path(lp).stem + "__mirror.png")
+                ImageOps.mirror(Image.open(lp).convert("RGBA")).save(use)
+                fp = d / f"layer-{who}-s{seed}-on-paper__mirror.png"
+                ImageOps.mirror(Image.open(d / f"layer-{who}-s{seed}-on-paper.png")).save(fp)
+                m = -m
+            row["use"], row["mirrored"], row["margin_used"] = rel(use), flip, m
+            canon = {}
+            for k, (applies, q, exp) in CANON_Q.items():
+                if applies in (who, "both"):
+                    ans, raw = strict_yesno(J, fp, q)
+                    canon[k] = {"answer": ans, "raw": raw, "expected": exp, "ok": ans is exp}
+            row["canon"] = canon
+            ok_matte = (mc.get("dominant_frac", 0) >= 0.95 and row["visible_green"] < 0.001
+                        and not any(mc.get("edge", {}).values()) and mc.get("why") is None)
+            ok_id = row["identity"]["id_margin"] > 0
+            ok_face = m >= -FACE_EPS
+            ok_canon = all(canon[k]["ok"] for k in CANON_GATES if k in canon)
+            row["pass"] = {"matte": ok_matte, "identity": ok_id, "facing": ok_face, "canon": ok_canon}
+            row["ok"] = ok_matte and ok_id and ok_face and ok_canon
         except Exception as e:  # fail closed
             row["error"] = repr(e)[:200]
             row["ok"] = False
-        rows.append(row)
         log(d, {"event": "layer_seed", **row})
         if row["ok"] and pick is None:
-            pick = lp
+            pick = ROOT / row["use"]
+    thr["orientation"] = orient
     return pick, rows, thr
 
 
@@ -198,6 +254,8 @@ def step_pick(p, d, seeds, J):
         out["layers"][who] = rel(pick) if pick else None
         out["rows"][who], out["thresholds"][who] = rows, thr
     out["layerable"] = all(out["layers"].values())
+    out["needs_review"] = {"pick_sheet": "mandatory (pose, expression, props, cut-off torso are not auto-checked)",
+                           "mirrored": [w for w, t in out["thresholds"].items() if t.get("orientation", {}).get("flip")]}
     (d / "pick.json").write_text(json.dumps(out, indent=2))
     log(d, {"event": "pick", "layers": out["layers"], "layerable": out["layerable"]})
     if out["layerable"]:
@@ -218,8 +276,9 @@ def pick_sheet(p, d, out):
         cp = d / f"target-crop-{who}.png"
         row = [(f"TARGET {who}", Image.open(cp).convert("RGB") if cp.exists() else Image.new("RGB", (10, 10), "white"))]
         for r in rows:
-            fp = d / f"layer-{who}-s{r['seed']}-on-paper.png"
-            lab = f"s{r['seed']} {'PICK' if out['layers'][who] == r['layer'] else ''} " + \
+            fp = d / f"layer-{who}-s{r['seed']}-on-paper{'__mirror' if r.get('mirrored') else ''}.png"
+            lab = f"s{r['seed']} {'PICK' if out['layers'][who] == r.get('use', r['layer']) else ''}" + \
+                  f"{' MIRRORED' if r.get('mirrored') else ''} " + \
                   (" ".join(f"{k}:{'y' if v else 'n'}" for k, v in r.get("pass", {}).items()) or r.get("error", "")[:30])
             row.append((lab, Image.open(fp).convert("RGB") if fp.exists() else Image.new("RGB", (10, 10), "white")))
         tiles.append(row)
@@ -313,9 +372,16 @@ def preflight(p, seeds):
         t, l, bo, r = b["bbox"]
         if not (0 <= t < bo <= 1000 and 0 <= l < r <= 1000) or b["id"] not in p["chars"]:
             raise SystemExit(f"{p['id']}: bad bbox {b}")
+    import re
     for w, L in p["layers"].items():
         if "pose" not in L or "z" not in L:
             raise SystemExit(f"{p['id']}: layer {w} needs pose and z")
+        if re.search(SUPPORT_RE, L["pose"].lower()):  # v3 rule 5: what the pose rests on must exist somewhere
+            sup = L.get("support")
+            if not sup:
+                raise SystemExit(f"{p['id']}: layer {w} pose rests on something; add support: <surface>")
+            if sup not in L.get("props", []) and sup not in p.get("plate_props", []):
+                raise SystemExit(f"{p['id']}: support '{sup}' of {w} is in neither its props nor plate_props")
 
 
 def calibrate(out: Path):

@@ -1,0 +1,9 @@
+CORRECTIONS NEEDED
+
+1. The raw-label fit table is **TP 26, FP 6, FN 2, TN 1, plus 1 uncertain pass**. I matched all 36 validation rows in `refit-v3` against the labels file, including the four S6 panda mirror relabels. The note’s **27/5/2/1** table requires changing the S10 s1 label from unusable to usable; the note calls that a measured label error, but the labels file still marks it unusable. With that correction, the note’s table follows.
+
+2. The “Picked layers” summary needs review against the picks. S11 is marked layerable and selects dragon s1, which the labels identify as unusable because its head pose mismatches the target. The note does disclose this as a remaining false accept, but describing the panel simply as “picked dragon s1 = unusable” can read as if the pick itself rejected it.
+
+3. The implementation matches the adopted checks I inspected: orientation uses `n_neg >= 3 and n_pos == 0`; strict yes/no parsing fails closed on other answers; `CANON_GATES` is glasses and logo; visible green is measured on the RGBA layer; support preflight requires a declared support present in layer props or `plate_props`; and mirrored RGBA files are used for the selected layer and its on-paper pick image. The pick records the resulting layer path for downstream use.
+
+4. Canon calibration supports the stated gates and diagnostics: glasses catches its one known negative with no false alarms among 55 others; logo catches both known negatives, with five confirmed/borderline positive flags described in the note; wings and clothing have no known negatives and remain diagnostic. The calibration JSONL contains 280 answers, all parseable yes/no values.
