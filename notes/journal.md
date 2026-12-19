@@ -1012,3 +1012,9 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
 - The renderer centres text vertically. p1's wide first line touched the balloon curve, so I took the largest legal box: x 0.03, y 0.03, w 0.94, h 0.399.
   - The height is 0.399 and not 0.40 because 0.03 + 0.40 evaluates to 0.43000000000000005, which fails studio's `> 0.43` check.
 - An unreviewed proof render (`runs/stage4/episodes/2026-12-18-context-proof`) was shown to Anuj with the 4 pick sheets. The real render waits for the artwork gate.
+- Revision 2: Anuj rejected the single-character proof ("each panel has just 1 character") and chose 4 panels with both characters in each.
+  - Two-shots with bboxes: the figure tops landed on the bbox tops (Dragon about 0.47, Panda about 0.52 to 0.55).
+  - 0 px balloon overlap on every panel, and every tail within 0.03 W of its speaker, with no loop edits.
+  - Pick vs my labels: TA 29 / FA 0 / FR 1 (p4 dragon s3, matte) / TR 2. Both TRs are laptop-lid logos caught by the canon logo gate.
+  - Codex first asked for r2 art at the art-plan gate. I pushed back that it is a pre-generation gate, and it passed with clearance deferred to the artwork review.
+  - The proof (`runs/stage4/episodes/2026-12-18-context-r2-proof`) was shown to Anuj.
