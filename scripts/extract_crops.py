@@ -14,7 +14,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-C = Path.home() / "Projects/asadani/tools/dev-panda-and-vibe-dragon/comics"
+from paths import COMIC_REPO  # noqa: E402
+C = COMIC_REPO / "comics"
 EP = {
     "001": "2026/04/001-what-is-more-important", "002": "2026/04/002-fairness", "003": "2026/04/003-cheap-agents",
     "004": "2026/05/004-tool-addiction", "005": "2026/05/005-the-em-dash", "006": "2026/05/006-the-calculator",

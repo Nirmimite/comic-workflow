@@ -32,9 +32,9 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-COMIC = ROOT.parent / "dev-panda-and-vibe-dragon"
+from paths import COMIC_REPO as COMIC  # noqa: E402
 STUDIO = COMIC / "framework/scripts/studio.mjs"
-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
+from paths import PY  # noqa: E402
 BBOX_TOP_MIN = 450
 # production episodes, or this repo's test fixtures (the public repo stays untouched until Anuj's OK)
 EPISODE_ROOTS = [COMIC / ".local/episodes", ROOT / "runs/stage4/episodes"]

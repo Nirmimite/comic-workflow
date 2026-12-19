@@ -1,4 +1,4 @@
-# Findings: local comic generation for Dev Panda & Vibe Dragon (as of 2026-12-17)
+# Findings: local comic generation for Dev Panda & Vibe Dragon (as of 2026-12-17; later additions dated inline)
 
 Results per stage, distilled from `notes/journal.md` (the dated record, including failures) and `notes/figures/`.
 Numbers are copied from there; each section names its source. Machine: M5 Pro, 24 GB; mflux 0.24, mlx 0.32.
@@ -7,8 +7,9 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
 ## Headline
 1. **Generation runs locally on 24 GB.** FLUX.2 klein 4B q8 + our A5 LoRA makes single-character panels in ~15–28 s;
    FLUX 3 Klein q8 + refs + bboxes makes two-shots in ~85 s. LoRA training (512², rank 16) fits: peak ~17–19 GB.
-2. **What decided quality was data truth and prompt format, not the model size.** Short caption-style prompts lifted
-   two-shot placement 0.70 → 0.95–1.00; recaptioning to what is drawn (A5) gave the best identity.
+2. **Prompt format and data mattered more than model size.** Short caption-style prompts lifted two-shot placement
+   0.70 → 0.95–1.00. A5 (recaptioned + class nouns) scored the best LoRA identity, but see the 2026-12-19 correction
+   below: its caption provenance was partly wrong, so the credit to recaptioning is not established.
 3. **Editing with the 4B model is the weak link.** Moves, removals and whole-panel edits break backgrounds; the local
    judge passes many of those. **Layered panels** (plate + RGBA character layers) fix moves and removals exactly.
 4. **The local judge (Qwen3-VL-8B) is useful but not trustworthy alone**: it cannot score removals, no-op edits,
@@ -26,8 +27,9 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
 - References carry identity but anchor the viewpoint to their own 3/4 views (rear, profile, strong expressions fail).
 
 ## Stage 2: dataset (journal 2026-12-13)
-- Published crops: 22 Panda + 13 Dragon + 8 two-shots; text removed by a FLUX 3 edit (43 crops, 2 edit defects).
-- Fill: local FLUX 3 (30), OpenRouter teachers ($4.12 of $5, ledger `data/incoming/openrouter/ledger.jsonl`).
+- Comic crops: 43 (28 from published episodes, 15 from the seamless/apologise drafts); 22 Panda + 13 Dragon + 8
+  two-shots; text removed by a FLUX 3 edit (2 edit defects).
+- Fill: local FLUX 3 (30), OpenRouter teachers ($4.12 of $5, local ledger `data/incoming/openrouter/ledger.jsonl`, git-ignored).
   Acceptance (bulk approvals, so an upper bound): Hunyuan 158/161, Nano Banana 3 119/119, Seedream 9/9, FLUX 3.1 9/9.
   $/approved cell (batch-02/03): Hunyuan ≈ $0.0066, FLUX 3.1 ≈ $0.0083, Seedream ≈ $0.018, Nano Banana 3 ≈ $0.027.
 - VLM audit ($0.14): 65% of training images had ≥1 flag; ~140 view captions did not match the image (the captions
@@ -44,7 +46,10 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
 | **A5 text** | short3 | **0.352** | 1.00 | 0.237 | 0.303 | 0.706 |
 - A0 (40 real crops) already taught identity + style; LoRA trained on base transfers to distilled 4B.
 - Teacher data taught rear views and canon (A2/A3); prompt format mattered more than the data change (A1/A2 short).
-- A5 = recaptioned to what is drawn + class nouns ("wingless dragon"): best identity. Still failing: pure profile
+- A5 = recaptioned to what is drawn + class nouns ("wingless dragon"): best identity.
+  **Correction 2026-12-19:** 123/365 A4/A5 caption records point at a same-named Hunyuan cell (true sources: Nano
+  Banana 105, FLUX 3.1 9, Seedream 9), so A5's audit-based drops/rewrites for those used the wrong audit. Scores stand;
+  the causal credit to recaptioning is not established (journal 2026-12-19). Still failing: pure profile
   (comes out 3/4), text-only Panda loses spectacles, `</>` hoodie logo with refs, wings on "dragon leans over".
 - Runs B (separate LoRAs) and C (MOSS, cloud) were not run: FLUX 3 + bboxes solved two-shot placement instead.
 - LoRAs A0–A5 + configs: private HF repo `<personal>/dpvd-lora`.
@@ -87,12 +92,13 @@ InternVL3.5-1B, Qwen3-VL-2B and MiniCPM-V-4.6 were dropped (flag everything / do
 - Loop route (`--move-method auto`, opt-in): layout ops → layers, held for review; edits → blend. Chain test P3 5/5.
 - `--expr-detail` (feature text in the editor prompt): "surprised" 13/16 vs 7/16 (one blind relabel of all arms);
   smile control 16/16. Default not changed yet (Anuj's call).
-- The judge passed 13/24 bad blend moves and 0/4 good "surprised" blend edits: judge is advisory for these ops.
+- The judge passed 13/24 bad blend moves in S2 (25/36 across P3 + S2) and 0/4 good "surprised" blend edits: judge
+  is advisory for these ops.
 - Anuj: "looked fine" (P3 Phase 1 sheet), "fine" (expr-detail + chain sheets): sheet-level, not per-tile labels.
 - Layered production (`scripts/make_layered.py`, opt-in; journal 2026-12-18): target + 4 green layer seeds +
   automatic pick + FLUX 3 plate + compose; every emitted manifest recomposes exactly. Pick rules v3 on a fresh
   4-panel test (my labels before the pick): 19 good layers accepted, 1 lost, 3 bad accepted (a gesture mismatch),
-  1 bad rejected; all 4 panels layered. The pick checks matte, identity, facing (flips when the seeds disagree),
+  1 bad rejected; all 4 panels layered. The pick checks matte, identity, facing (flips all layers when ≥3 seeds have DINO margin < −0.01 and none > +0.01),
   spectacles and logos; pose, gesture and cut-off torsos stay a human check on the pick sheet.
 
 ## Process lessons (for the articles)

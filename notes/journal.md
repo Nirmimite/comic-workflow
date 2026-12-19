@@ -1018,3 +1018,24 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
   - Pick vs my labels: TA 29 / FA 0 / FR 1 (p4 dragon s3, matte) / TR 2. Both TRs are laptop-lid logos caught by the canon logo gate.
   - Codex first asked for r2 art at the art-plan gate. I pushed back that it is a pre-generation gate, and it passed with clearance deferred to the artwork review.
   - The proof (`runs/stage4/episodes/2026-12-18-context-r2-proof`) was shown to Anuj.
+
+## 2026-12-19 — CORRECTION: A4/A5 caption records point at the wrong source for 123/365 images; guide + repo restructure
+Found by Codex while it verified `docs/GUIDE.md`. I verified it independently:
+- Method: I hashed each `train/data-A4/<image>.png` against `data/captions-A4.jsonl` `source`, which matched for 242 and **mismatched for 123**. I then hashed it against every teacher cell.
+- All 123 are real teacher images whose record names the same-named **Hunyuan** cell. The true sources are Nano Banana 3 (105), FLUX 3.1 (9) and Seedream (9). Example: `t-flux31-b02-dragon-turnaround__c3` → `openrouter-tencent--hy-image-v3.5-preview/...`.
+- Cause: cell filenames repeat across teacher models, and the A4 build looked sources up by filename.
+
+What this affects and what it doesn't:
+- The trained pixels were the right images.
+- A5's audit-driven drops and view rewrites for those 123 were decided from another image's audit.
+- Codex's re-application with the correct mappings gives 95 drops and 49 rewrites, instead of 98 and 53, with 33 inclusion decisions changing. That recount is not re-run by me.
+- **A5's measured scores stand. The attribution "caption truth caused the A5 gain" (entries of 2026-12-14) is not established.** The class nouns changed in the same run.
+- Open: fix the mapping, rebuild data-A5 and retrain.
+
+Same session:
+- `docs/GUIDE.md` (the complete guide), plus `README.md`, `scripts/README.md`, `notes/README.md` and `requirements.txt`.
+- The research reports moved to `docs/research/`.
+- `scripts/paths.py` added: `DPVD_PYTHON`, `DPVD_COMIC_REPO` (absolute-resolved). It replaces 9 hard-coded paths in 7 scripts; `fetch.sh` and `watch_results.sh` honour `DPVD_PYTHON`.
+- Verified that values are equal before and after. The hookup re-export art, sha and clearance are byte-identical, the stale-review test passes, the layered check is exact, `run.py` records the same comic-repo sha, and a relative override now works.
+- Plan and two Codex reviews: `notes/plan-guide-restructure.md`, `notes/codex-review-guide-restructure*.md`.
+- Other guide corrections from Codex were adopted after spot checks. They are listed in `notes/codex-review-guide-restructure-results.md`: A2 row, ambiguity-excluded loop metrics, raw pick-fit counts, synthetic stale-test receipts, costs, and reversed review attribution.

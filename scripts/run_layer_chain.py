@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
+from paths import PY  # noqa: E402
 
 
 def main():

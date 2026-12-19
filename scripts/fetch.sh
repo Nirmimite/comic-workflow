@@ -13,7 +13,10 @@ XLOGS=~/.cache/huggingface/xet/logs
 export HF_XET_RECONSTRUCTION_DOWNLOAD_BUFFER_SIZE=512mb HF_XET_RECONSTRUCTION_DOWNLOAD_BUFFER_LIMIT=1gb HF_XET_RECONSTRUCTION_MIN_PREFETCH_BUFFER=256mb
 log() { echo "$(date '+%H:%M:%S') [fetch $REPO] $*" | tee -a runs/fetch.log; }
 [[ -f $MARK ]] && { log "already fetched"; exit 0; }
-PATS=(${(f)"$(~/.venvs/comic-workflow/bin/python -c "import json,sys; print('\n'.join(json.load(open('scripts/mflux_patterns.json'))[sys.argv[1]]))" $REPO)"})
+PATS_RAW="$(${DPVD_PYTHON:-$HOME/.venvs/comic-workflow/bin/python} -c "import json,sys; print('\n'.join(json.load(open('scripts/mflux_patterns.json'))[sys.argv[1]]))" $REPO)" \
+  || { log "pattern extraction failed for $REPO (check DPVD_PYTHON and scripts/mflux_patterns.json); aborting"; exit 2; }
+PATS=(${(f)PATS_RAW})
+(( ${#PATS} > 0 )) || { log "no include patterns for $REPO (check DPVD_PYTHON and scripts/mflux_patterns.json); aborting"; exit 2; }
 INC=(); for p in $PATS; do INC+=(--include "$p"); done
 for attempt in $(seq 1 $MAX); do
   log "attempt $attempt, patterns: ${PATS[*]}"

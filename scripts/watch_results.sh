@@ -2,7 +2,7 @@
 # CPU-only results keeper: every 2 min, score any finished eval run that has no scores yet,
 # and re-sync download logs into Trackio. Safe to run alongside GPU jobs.
 cd "${0:A:h}/.."
-PY=~/.venvs/comic-workflow/bin/python
+PY=${DPVD_PYTHON:-$HOME/.venvs/comic-workflow/bin/python}
 while true; do
   for s in runs/2026*/summary.json(N); do
     r=${s:h}

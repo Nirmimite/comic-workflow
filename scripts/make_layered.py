@@ -41,7 +41,7 @@ import yaml
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
+from paths import PY  # noqa: E402
 sys.path.insert(0, str(ROOT / "scripts"))
 GREEN = ("Isolated alone on a flat solid bright green (#00ff00) chroma-key background, no floor, no wall, no scenery")
 PLATE_TAIL = " No characters, no people, no animals. No text, no speech bubbles."

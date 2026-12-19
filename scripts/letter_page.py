@@ -35,7 +35,8 @@ import yaml
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-FW = Path.home() / "Projects/asadani/tools/dev-panda-and-vibe-dragon/framework"
+from paths import COMIC_REPO  # noqa: E402
+FW = COMIC_REPO / "framework"
 MONO = "/System/Library/Fonts/Menlo.ttc"
 S = 2  # supersampling factor
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "mlx-community/Qwen3-VL-4B-Instruct-4bit")

@@ -27,7 +27,7 @@ from pathlib import Path
 import psutil
 
 ROOT = Path(__file__).resolve().parent.parent
-COMIC_REPO = Path.home() / "Projects/asadani/tools/dev-panda-and-vibe-dragon"
+from paths import COMIC_REPO  # noqa: E402
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 GB = 1024**3
 

@@ -1,0 +1,20 @@
+# Apple Silicon (MLX) only. Tested on macOS 27, M5 Pro 24 GB, Python 3.13.16. Install into a venv outside the repo:
+#   python3.13 -m venv ~/.venvs/comic-workflow && ~/.venvs/comic-workflow/bin/pip install -r requirements.txt
+# The tested environment's pins for the third-party modules the code imports (mlx-vlm was added mid-project, for the
+# judge). A fresh install from this file has not been verified on a second machine.
+mflux==0.24.0          # FLUX.2 klein / FLUX 3 inference + LoRA training on MLX
+mlx==0.32.5
+mlx-vlm==0.8.4         # local judge (Qwen3-VL-8B 4-bit)
+torch==2.15.0          # DINOv2 / CLIP scoring (eval/score.py), CPU/MPS
+transformers==5.24.1
+torchvision==0.29.2    # in every recorded run environment; used by transformers image preprocessing
+numpy==2.5.5
+scipy==1.18.1
+scikit-image==0.26.0
+opencv-python==5.1.0.95
+pillow==13.0.0
+PyYAML==6.0.4
+psutil==7.2.2          # scripts/run.py system telemetry
+trackio==0.47.0        # live dashboard (trackio show)
+huggingface_hub==1.33.0
+requests==2.34.2       # optional: OpenRouter teacher generation (scripts/openrouter_gen.py)

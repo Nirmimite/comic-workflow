@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PIPE = ROOT.parent / "dev-panda-and-vibe-dragon/framework/scripts/pipeline.py"
-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
+from paths import COMIC_REPO, PY  # noqa: E402
+PIPE = COMIC_REPO / "framework/scripts/pipeline.py"
 STAGES = ["brief", "research", "story", "art_plan", "artwork"]
 
 

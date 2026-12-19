@@ -1,0 +1,1260 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..eec731c
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,66 @@
++# comic-workflow
++
++Local, text-free panel art for the *Dev Panda & Vibe Dragon* comic, a graphite-and-ink 4-panel strip. It runs on one
++24 GB Apple Silicon laptop with MLX. Each stage was evaluated in turn, with telemetry on model runs and independent
++review of plans, diffs and claims. The comic's own compositor adds the balloons, lettering and footer; this repo makes
++the art.
++
++**Read the guide first:** [`docs/GUIDE.md`](docs/GUIDE.md). It covers what we tried, what worked and what failed, the
++latest results, how to reproduce them, and a code map. The counts are small (n = 4 to 36), from one comic, labelled
++mostly by the coding agent.
++
++## Results in brief
++
++| Panel type | Approach | Result |
++|---|---|---|
++| Single character | FLUX.2 klein 4B + our LoRA (trained locally, 512², rank 16) + reference crops, short caption-style prompts | A5 with references: identity margin 0.349, the best of our LoRA checkpoints (Qwen-Image's 0.353 was too heavy for production) |
++| Two characters | FLUX 3 Image Klein + reference crops + bounding boxes | Placement 8/8 |
++
++**A correction:** 123 of the 365 A4/A5 training-caption records point at the wrong source file. A5's scores stand,
++but the credit to recaptioning is not established (`docs/GUIDE.md` §4).
++
++**Production: layered panels.** A background plate plus one RGBA layer per character, with an automatic layer pick.
++In two test scenes, moves and removals became exact layer operations:
++
++| Operation | Layers (one deterministic candidate per instruction) | Repaint loop (four candidates per instruction) |
++|---|---|---|
++| Moves | 9/9 | 0/36 candidates |
++| Removals | 4/4 (props go with the layer) | 5/16 candidates; a good one in 3/4 instructions |
++
++**First real episode ("Context", revision 2):**
++- Pick vs labels written beforehand: TA 29 / FA 0 / FR 1 / TR 2.
++- 0 px balloon overlap.
++- Every tail tip within 0.03 panel widths of its speaker.
++- It is still a proof, pending the author's pick-sheet sign-off.
++
++**What the automation can't check, so a human does:** pose, gesture, expression strength and cut-off bodies. The local
++judge (Qwen3-VL-8B) is advisory.
++
++## Setup (Apple Silicon, ≥24 GB, Python 3.13)
++```bash
++python3.13 -m venv ~/.venvs/comic-workflow
++~/.venvs/comic-workflow/bin/pip install -r requirements.txt
++export DPVD_COMIC_REPO=/path/to/comic-repo   # default: sibling folder dev-panda-and-vibe-dragon
++```
++Also needs Node for the comic repo's compositor (`npm ci --ignore-scripts` in its `framework/`) and the private A5 LoRA
++for single-character generation. Entry points and the full workflow: `docs/GUIDE.md` §8.
++
++## Layout
++| Path | Contents |
++|---|---|
++| `docs/GUIDE.md` | the guide |
++| `docs/research/` | the three research reports the project started from |
++| `scripts/` | all tools; index in `scripts/README.md` (`queue_*.sh` are run records, not entry points) |
++| `eval/` | held-out prompts and scoring (`score.py`) |
++| `production/` | panel and episode specs (YAML) |
++| `train/configs/` | LoRA training configs (mflux-train) |
++| `data/` | reference crops, coverage grid, prompt packs, captions, judge calibration (images and datasets git-ignored) |
++| `notes/` | journal, findings, plans, independent reviews, labels; index in `notes/README.md` |
++
++Not in git: generated images (`runs/`), training data, LoRA weights and the labelled eval set.
++- The LoRAs, training configs and an eval snapshot are uploaded to private Hugging Face repos.
++- Other generated images exist only on the original machine.
++- Git does track 10 reference crops, captions, manifests, scores and label files.
++
++This is not a drop-in tool for other characters: character names, triggers and canon checks are hard-coded
++(`docs/GUIDE.md` §8).
+diff --git a/docs/GUIDE.md b/docs/GUIDE.md
+new file mode 100644
+index 0000000..8bb155d
+--- /dev/null
++++ b/docs/GUIDE.md
+@@ -0,0 +1,465 @@
++# Making a graphite-style comic locally: a complete guide to the experiment
++
++How we produced text-free panel art for the *Dev Panda & Vibe Dragon* comic on one 24 GB Apple Silicon laptop:
++- what we tried, in order;
++- what worked and what failed;
++- the latest results;
++- how to reproduce it with this repo, and what that takes.
++
++Written 2026-12-19. Every number has a source:
++- `notes/journal.md`, the dated record, including failures and corrections;
++- `notes/findings.md`, the per-stage digest;
++- the plan and review notes named inline.
++
++Codex, a second agent running read-only, checked this guide's numbers against those sources (`notes/codex-review-guide-restructure-results.md`). Its corrections are applied here.
++
++**Who labelled what.** Labels marked *mine* were made by Claude (the coding agent doing the work) looking at the images, usually with one labeller and sometimes not blind. They are not the author's (Anuj's) labels. Anuj's own decisions are quoted where they exist. Small counts below (n = 4 to 36) are evidence about this comic and these models, not general benchmarks.
++
++---
++
++## 1. The goal and the constraints
++
++The comic is a 4-panel strip: detailed graphite and ink on warm paper, with two recurring characters.
++- **Panda:** the junior. Round black-and-white face, complete dark spectacles, hoodie.
++- **Dragon:** the wise one. Angular snout, horns, whiskers; adult proportions, no clothing.
++
++The published episodes were made with a cloud image model. The goal was to make the panel art **on the laptop**, keep the characters consistent, and record everything for an article series.
++
++**What ran where.** Production generation, LoRA training, the judge and all scoring ran locally. Two things used a cloud API (OpenRouter): teacher images for the training set, and one vision-LLM audit of that set.
++
++**What we decided before writing code:**
++- **A hybrid.** An image model draws panel art with *no text in it* (that's the objective; the model still sometimes drew lettering or balloon fragments, which were caught in review). A deterministic compositor adds balloons, lettering, layout and footer. The comic repo already had that compositor: `integrated-grid-v1`, a 2048² 2×2 page with editable SVG balloons.
++- **No vector character rigs.** They suit flat styles, not graphite shading.
++- **No sub-1B specialist model.** The research reports (`docs/research/`) put that at weeks to months of R&D, for worse prompt-following.
++- **Data audit first.** The reports could not see the art. Looking at it showed:
++  - 001 draws Dragon as a baby quadruped, 005/006 put him in a robe, and the apologise draft gives him glasses. All break canon, so those Dragon images were excluded.
++  - Only about 18 Panda and 13 Dragon instances are on-model, below our planning heuristic of about 25 per character for a LoRA.
++
++**Constraints**
++- Teacher spend was capped at $5.
++- Datasets and LoRAs stay in private Hugging Face repos.
++- Runs go through a telemetry wrapper.
++- Plans, diffs and result claims are reviewed by Codex before acting. Coverage was broad, not literally every action.
++
++## 2. Hardware and stack
++
++| | |
++|---|---|
++| Machine | Apple M5 Pro, 24 GB unified memory, macOS 27 |
++| Python / venv | 3.13, venv outside the repo (`~/.venvs/comic-workflow`) |
++| Generation and training | mflux 0.24.0 on MLX 0.32.5 |
++| Local judge | Qwen3-VL-8B-Instruct 4-bit via mlx-vlm |
++| Scoring | DINOv2 identity margin, CLIP, Lab tone distance (`eval/score.py`) |
++| Telemetry | `scripts/run.py` + Trackio (`trackio show`) |
++| Compositor | the comic repo's `framework/` (Node; `scripts/studio.mjs`, `scripts/pipeline.py`) |
++
++**"24 GB" is not 24 GB.** With a browser and editors open, macOS reported 11.5 GB used and about 10 GB available. Runs launched through `run.py` log memory at start. Image models load one at a time; the edit loop keeps the judge resident while it switches image generators.
++
++## 3. The architecture that came out of it
++
++```
++script & story (comic repo) ─┐
++                             ├─> panel spec (YAML) ─> text-free art ─> export (provenance, pick sheet,
++character refs + LoRA ───────┘                                            balloon clearance) ─> compositor
++                                                                                                  (balloons, footer)
++```
++
++**The art, by panel type**
++
++| Panel | Model setup | Speed |
++|---|---|---|
++| Single character | FLUX.2 klein 4B q8 + our A5 LoRA + 2 reference crops, short caption-style prompt | ~15–28 s/image |
++| Two characters | FLUX 3 Image Klein q8 + reference crops + bounding boxes | ~85 s |
++
++**Production route: layered panels**
++1. A target composition.
++2. Each character regenerated alone on green: 4 seeds, keyed to RGBA.
++3. An automatic layer pick.
++4. A FLUX 3 background plate.
++5. Composited so the panel recomposes **exactly** from its manifest.
++
++Moves, resizes and removals are then layer operations, not repaints.
++
++**Gates**
++- Spec preflight.
++- My labels committed *before* the automatic pick (for measuring the pick).
++- A mandatory human pick-sheet sign-off.
++- Balloon clearance measured against the real balloon geometry.
++- The comic repo's own review receipts (`pipeline.py`).
++
++---
++
++## 4. Stage by stage: what we tried
++
++### Stage 1: baselines without training (journal 2026-12-12 → 13)
++
++| Model | single-char identity margin | two-shot placement | s/img | peak |
++|---|---|---|---|---|
++| FLUX.2 klein 4B q8, refs | 0.309 | 6/8 | 36* | 12.4 GB |
++| FLUX 3 Klein q8, refs | 0.293 | 8/8 | 96* | 11.2 GB |
++| FLUX 3 Klein q8, refs + bboxes | — | 8/8; Dragon regional margin 0.360 → 0.449 | ~95 | — |
++| Qwen-Image-2.1 q4 | 0.353 | 8/8 | 251 | 22.6 GB |
++| FLUX.2 klein 9B q6 | 3/20 images, then killed under critical memory pressure (13 Dec) | — | 117–178 | ~23.2 GB |
++
++\*Both FLUX baselines ran under about 12–13 GB of swap.
++
++**Worked:**
++- References carry identity.
++- FLUX 3 already placed two characters 8/8. Bounding boxes mainly improved Dragon's identity inside his region.
++
++**Failed:**
++- References anchor the *viewpoint* to their own three-quarter views, so rear views, profiles and strong expressions fail.
++- Qwen: the best raw identity number, but the wrong rendering density, and too heavy.
++- 9B ran out of memory. Anuj then set the scope: "no 9B; 4B and FLUX 3 only".
++
++### Stage 2: building a dataset (journal 2026-12-13)
++
++**Sources**
++- **Comic crops:** 43 in total, 28 from published episodes and 15 from drafts (`seamless`, `apologise`): Panda, Dragon and two-shots. Balloons and text were removed with a FLUX 3 edit; 2 crops came out with defects, including a third ear.
++- **Fill:**
++  - Local FLUX 3 images.
++  - Teacher models via OpenRouter: **$3.9728 generation + $0.1438 audit = $4.1166 of the $5 cap** (local ledger `data/incoming/openrouter/ledger.jsonl`, git-ignored).
++
++| Teacher | Acceptance (bulk approvals, so an upper bound) | $ per approved cell (batch 02/03) |
++|---|---|---|
++| Hunyuan | 158/161 | ≈ $0.0066 |
++| Nano Banana 3 | 119/119 | ≈ $0.027 |
++| Seedream | 9/9 | ≈ $0.018 |
++| FLUX 3.1 | 9/9 | ≈ $0.0083 |
++
++**Tooling**
++- Coverage grid: `data/coverage.yaml`.
++- Prompt packs: `scripts/make_prompts.py`.
++- Sheet splitting and cleanup: `scripts/intake_cells.py`. It has no content deduplication.
++- Click-through approval: `scripts/review_server.py`.
++
++**The audit.** A vision-LLM audit (`scripts/vlm_audit.py`) of the 365 training images flagged 236 (65%) with at least one issue. About 140 single-character view captions didn't match the image: **the captions described what was requested, not what was drawn.** The audit itself is noisy (unreliable left/right, view calls that contradict themselves), so only coarse view classes were acted on.
++
++### Stage 3: LoRA training (journal 2026-12-13 → 14)
++
++**Setup**
++- Base: FLUX.2 klein *base* 4B, q8, 512², rank 16 on all blocks, gradient checkpointing, low-RAM.
++- One joint LoRA for both characters plus style, applied at inference to the *distilled* 4B.
++- Configs: `train/configs/`.
++
++**Local training fits:**
++- Whole-system peak was about 17–19 GB.
++- The 30-step smoke run measured about 3.3 s/step.
++- The full A5 run (1,388 steps) took 143.5 min.
++
++| Run (@ step 1320) | eval prompts | single margin | two-shot placement | tone dist |
++|---|---|---|---|---|
++| A1 refs | long | 0.308 | 0.70 | 0.529 |
++| A1 refs | short | 0.330 | **1.00** | 0.460 |
++| A2 refs | short | 0.326 | 1.00 | 0.511 |
++| A3 refs | short2 | 0.329 | 1.00 | 0.500 |
++| A4 refs | short2 | 0.327 | 1.00 | 0.477 |
++| **A5 refs** | short3 | **0.349** | 1.00 | 0.500 |
++| **A5 text-only** | short3 | **0.352** | 1.00 | 0.706 |
++
++The eval prompts changed between rows (long → short → short2 → short3), so tone and small margin differences across them are not like-for-like.
++
++**What moved the numbers**
++1. **Prompt format.** Short caption-style prompts took two-shot placement from 0.70 to 1.00 with the *same* A1 LoRA. That is the cleanest result in this stage.
++2. **A5: recaptioning plus class nouns.** A5 rewrote view captions from the audit, dropped 98 images using the recorded audit mappings (89 teacher cells, 9 local FLUX), and added class nouns to the triggers ("dvpnda panda", "vbdrgn wingless dragon").
++   - At A4 step 440, the trigger "dvpnda" drew a *human man* in a hoodie. With class nouns, A5 kept a panda and a dragon throughout.
++   - A5 is the best LoRA checkpoint we tested for single-character identity.
++3. **40 real crops already taught identity and style (A0).** A LoRA trained on the base model transfers to the distilled 4B.
++
++**⚠ Correction found while writing this guide (2026-12-19).** For 123 of the 365 training images, the A4/A5 caption records point at the *wrong source file*: a Hunyuan cell with the same filename. The real images came from Nano Banana (105), FLUX 3.1 (9) and Seedream (9).
++- I verified this by hashing every training PNG against its recorded source and against every cell.
++- The trained pixels were the right images. But A5's audit-driven drops and view rewrites for those 123 were decided from another image's audit.
++- Codex's re-application of the A5 rules with correct mappings gives 95 drops and 49 rewrites instead of 98 and 53, with 33 inclusion decisions changing. I have not re-run that independently.
++- **So A5's measured scores stand, but "caption truth caused the gain" is not established.** The class nouns changed at the same time. Fixing the mapping and retraining is an open item.
++
++**Still failing at A5**
++- Pure profiles come out three-quarter.
++- Text-only Panda loses his spectacles.
++- With references, a `</>` logo appears on the hoodie.
++- "Dragon leans over" grows wings.
++
++**Not run:**
++- separate per-character LoRAs (B);
++- MOSS-Image (C).
++
++FLUX 3 + bounding boxes solved two-shot placement instead.
++
++**Trainability.** mflux 0.24 trains only FLUX.2 klein, Z-Image, ERNIE and Krea 2. FLUX 3 and MOSS LoRAs would need cloud CUDA tooling.
++
++### The local judge (journal 2026-12-14; `notes/figures/judge-bakeoff.md`)
++
++| model | s/img | peak GB | false alarms on published art | catches vs cloud audit | left/right locate |
++|---|---|---|---|---|---|
++| Qwen3-VL-4B 4-bit | 3.2 | 4.0 | 0.32 | 0.56 | 0.95 |
++| **Qwen3-VL-8B 4-bit** | 6.0 | 6.4 | **0.16** | 0.52 | 0.95 |
++
++Dropped:
++- InternVL3.5-1B and Qwen3-VL-2B flagged nearly everything.
++- MiniCPM-V-4.6 parsed only 39.5% of answers.
++
++**What the judge can't do:**
++- score a character removal;
++- detect a no-op edit (8B passes 7/10);
++- see seams and halos;
++- judge "surprised".
++
++Across both layered scenes it passed 25 of 36 bad blend moves. **Treat it as advisory.**
++
++One process error to avoid: early calibrations ran on the 4B judge while the loop used the 8B. Both are now pinned to one constant, `judge.LOOP_JUDGE`.
++
++### The edit loop (`scripts/iterate.py`; journal 2026-12-14 → 15)
++
++Each instruction ("make the panda smaller", "turn the dragon left") becomes an action plus a check. The judge verifies, and guards reject identity drift. Trials 1–2 set up the pass rates and guards.
++
++Metrics with ambiguous instructions excluded (`notes/figures/loop-trial{3,4,5}-metrics.md`):
++
++| trial | instructions with a good accepted image | candidate precision | candidate recall |
++|---|---|---|---|
++| 3 | 18/31 | 28/30 | 28/43 |
++| 4 (tuned + held-out-1) | 38/43 | 67/73 | 67/72 |
++| 5 (+ held-out-2) | 45/52 | 78/86 | 78/87 |
++
++The trials changed instruction sets and guards between runs, and 80 of the 112 trial-5 labels were carried forward. So this table tracks progress; it is not a controlled before/after test.
++
++**Fixed along the way:**
++- Edits erasing whiteboards: paste the source back outside the edited region.
++- Object removal: via the judge's object boxes.
++- Turns: pose-preserving crop turns.
++- Tone: tone-match after every edit.
++
++**Failed:**
++- No-op detection.
++- Two-shot moves by repainting.
++- The editor can't remove sweat, or one of two monitors.
++
++### Layered panels (journal 2026-12-15 → 17; `notes/plan-layered-panels.md`, `notes/figures/layers.md`)
++
++Anuj asked whether to change base model or train at the encoder level. The diagnosis was that the remaining failures were 4B *editing* limits, and about 300 images is far too few for a new model. So we separated the characters from the background instead.
++
++**Phase 0, mattes.**
++- Border flood-fill fails: whisker loops enclose background.
++- A grey key bites holes in the grey laptop.
++- **A green chroma key works 8/8.** The model keeps characters monochrome on #00ff00; despill to grey.
++
++**Phase 1, coherence.**
++- FLUX 3 plate + layers (no harmonize): 2/2.
++- 4B+A5 plates: 0/6 (photographic).
++- Harmonize passes add halos.
++
++**Phases 2–3, operations.** Two scenes, one labeller (me). Layers give 1 deterministic candidate per instruction against 4 repaint candidates. Some fixes were post hoc and partly relabelled unblind.
++
++| operation | layers | blend (repaint loop) |
++|---|---|---|
++| moves / resizes | **9/9, exact** | 0/36 candidates |
++| remove a character | **4/4, exact** (but the layer's props go with it: removing Dragon removes his chair) | 5/16 candidates; ≥1 good candidate in 3/4 instructions |
++| expression edits | 12/16 | 13–15/16 |
++
++Expressions stay on the blend route. Adding feature text to the editor prompt (`--expr-detail`) took "surprised" from 7/16 to 13/16, with smiles unchanged at 16/16. That result is exploratory (4 candidates per cell); the smile control is weak because the S2 start already smiled.
++
++**Bugs found on the way, instructive for anyone building this:**
++- **Floating panda.** Head-matched placement floated a full-body layer above the floor. Fix: `fit_bottom`.
++- **Ghost chair back.** The restore pasted outside the judge box, which missed the chair. Fix: restore to the moved layer's alpha bbox.
++- **Wrong tone source.** Expression edits were tone-matched to the whole green image, washing out the figure. Fix: match on the character's own pixels.
++
++### Layered production (journal 2026-12-18; `scripts/make_layered.py`, `notes/plan-layered-pick-v3.md`)
++
++Per panel the flow is: target + control → 4 green layer seeds per character → automatic pick → FLUX 3 plates → compose → exactness check → pick sheet.
++
++**Pick rules.** The pick takes the **first seed that passes**; there is no quality ranking. Each version fails closed:
++- **v1** rejected all 16 known-good seeds.
++- **v2** passed 15/16. Its validation on 6 hard panels: TA 18 / FA 4 / FR 6 / TR 7 (TA = true accept, FA = false accept, FR = false reject, TR = true reject).
++- **v3:**
++  - **Visible green:** measured on the composited layer. The old "residue" gate measured spill that despill already removes, and made dragons unlayerable.
++  - **Facing:** a DINO mirror margin. All layers flip if ≥3 seeds have a margin below −0.01 and none above +0.01; otherwise a negative seed fails.
++  - **Canon gates:** the judge checks spectacles and logos. They were calibrated before use: the logo gate caught 5 confirmed logos and 1 borderline; the glasses gate had only 1 known negative. Wings and clothing are logged only.
++  - **Support declaration:** a seated pose must declare what it sits on.
++
++**v3 results**
++
++| Test | TA | FA | FR | TR | Notes |
++|---|---|---|---|---|---|
++| Fit on earlier labels, after relabels | 27 | 5 | 2 | 1 | Raw: 22 / 10 / 2 / 1, plus 1 uncertain. The relabels were 4 mirrored layers and one correction. |
++| Fresh test, labels committed before the pick | 19 | 3 | 1 | 1 | |
++
++In the fresh test, S14 **picked an unusable Dragon**: he raises a claw where the target points, and that went into the composite.
++
++**Pose, gesture, head turn and cut-off torsos are human checks on the pick sheet.**
++
++### Stage 4: hooking into the comic repo (journal 2026-12-18; `notes/plan-stage4-hookup.md`)
++
++`scripts/export_episode.py` is the bridge.
++
++**Preflight** runs before any model:
++- the episode root;
++- panel ids;
++- exactly 1024×1024 art for the template;
++- any declared bbox top ≥ 450/1000 (it cannot check where an unboxed figure will land);
++- the comic repo's own validator.
++
++**Export**, per panel:
++1. Recomposes the manifest and requires it to match exactly.
++2. Writes:
++   - `art/<id>.png`;
++   - `art/<id>.provenance.json`: seeds, models, git SHA, picks and **balloon clearance**. Clearance rasterises the real balloon and tail and measures character pixels under the balloon and the tail-tip distance to the speaker.
++   - `art/<id>.pick-sheet.png`.
++3. Sets the episode's art field atomically.
++
++**Hookup test**
++- Both deliberately bad specs were refused.
++- 4/4 panels layered, exact.
++- Pick vs my labels: TA 22 / FA 1 / FR 1 / TR 0.
++- 0 px balloon overlap, but p3's horn tips sat at 0.418 and were flagged `above_balloon_line`.
++- Tails that pointed at an empty wall led to the `tail_off_speaker` check.
++- A re-export after an edit made the comic repo's artwork review stale, as intended. The test (`scripts/stage4_stale_review_test.py`: PASS) uses **synthetic fixture receipts**, not real reviews.
++
++The comic repo's docs gained the layered route; that commit is local and not pushed. Anuj signs every pick sheet himself.
++
++### The first real episode: "Context" (journal 2026-12-18 → 19)
++
++**Pitch.** Anuj's correction on the first pitch: "dragon is a wiser one, panda is the junior". Ideas now follow the published shape:
++1. Panda's excited claim;
++2. Dragon's one calm question;
++3. Panda doubles down;
++4. Dragon's dry reframe.
++
++He picked "Context".
++
++**Template check.** The template caught a script problem before any art: Dragon's last line wrapped to 4 lines at the fixed 85 px font, and the balloon area holds 3. Anuj chose a shorter line: "Reading isn't understanding. We've all read the docs."
++
++**Review.** Codex reviewed brief, research, story and art plan as an independent reviewer. It sent the art plan back once: show the measured wrap, and note that `bg_ref_box` doesn't reserve the balloon area.
++
++**Revision 1: one character per panel, alternating (as in published episode 004)**
++- Pick vs my labels: TA 14 / FA 0 / FR 1 / TR 1.
++- With no bboxes, two targets ignored "small in the lower half": Panda's head in p1 (7,972 px under the balloon) and Dragon's horns in p4 (736 px).
++- Fixed with one layer-exact shrink (0.85) on p1 and p4. Overlap went to 0 px.
++- **Anuj rejected it:** "results re not good, each panel has just 1 character". He chose 4 panels with both characters in each.
++
++**Revision 2: two-shots** (Panda left facing right, Dragon right facing left; the speaker has the balloon and the listener reacts)
++- Bounding boxes controlled height: figure tops landed on the bbox tops (Dragon about 0.47, Panda 0.52–0.55).
++- Pick vs my labels: **TA 29 / FA 0 / FR 1 / TR 2.** Both true rejects are laptop-lid logos caught by the logo gate.
++- 8 of the 32 green-layer seeds are byte-identical to revision 1's (same seed and pose text), so the two runs aren't fully independent.
++- **0 px balloon overlap on all four panels, with no edits.**
++
++Tail tip to nearest speaker pixel, in panel widths (tolerance 0.03): p1 0.012, p2 0.014, p3 0.008, p4 0.013. The tips stop just short of the speaker; they don't touch.
++
++## 5. Where things stand (latest results)
++
++- **Context r2 is a proof, not a finished comic.**
++  - Rendered: `runs/stage4/episodes/2026-12-18-context-r2-proof/`.
++  - **Pending:**
++    1. Anuj's verdict on each of the four pick sheets;
++    2. then Codex's artwork review quoting that verdict;
++    3. the artwork gate;
++    4. the real render and the layout review.
++  - Visible issues for that review: the bottom edge crops Dragon's feet in p1–p3 (p4's tail reaches the edge) and Panda's chair in p1–p2; in p2 Panda looks at his laptop, not at Dragon.
++- **Measured automatically:** matte quality, identity, facing, spectacles, logos, layer exactness, balloon overlap, tail distance.
++- **Not measured automatically:** pose, gesture, expression strength, cut-off bodies, story acting. These are human checks, by design.
++- Single-character panels only get a height guard when the spec has bboxes. Two-shots with bboxes were the more reliable route for this template.
++
++## 6. Lessons
++
++1. **Prompt format was the biggest clean win.** Short caption-style prompts took two-shot placement from 0.70 to 1.00 with the same LoRA. Data fixes looked important too, but see the A5 correction: verify your provenance before crediting them.
++2. **Separate the characters from the background** when you need edits. Deterministic layer operations beat every repaint for moves and removals in our two scenes.
++3. **The judge is a filter, not a reviewer.** Keep a human on what it can't see, and name those checks.
++4. **Commit labels before the automatic decision runs, then compare.** Our own labels drift: blind relabelling agreed 18/20. Count against raw labels as well as corrected ones.
++5. **Measure what you think you measure:**
++   - "Xet hangs" were buffered writes; `du` stayed flat while the download ran at about 13 MB/s.
++   - mflux writes training loss only into checkpoint zips.
++   - A calibration ran on a different judge than the loop.
++   - Same-named files from different teacher models silently swapped the audit records behind 123 training images.
++6. **Let the template fail loudly.** Fixed font, no shrinking, a bounded balloon area. That caught a 4-line script line before any GPU time.
++7. **Independent review works both ways.**
++   - Codex caught missing evidence (the wrap), stale facts and the caption-mapping bug above.
++   - We corrected Codex too. It once called a pick "accepted" whose canon check had failed, and it asked for artwork at a pre-generation gate.
++   - Neither side's claims were taken without checking the files.
++8. **Gated models.** Debug Hugging Face access with `HfApi().whoami()` and `auth_check(repo)`, not `hf download` errors. The same "requires approval" message covered three different causes.
++
++## 7. Cost and time
++
++| Item | Cost / time |
++|---|---|
++| Teacher images (OpenRouter) | $3.9728 generation + $0.1438 vision audit = $4.1166 of the $5 cap |
++| Model downloads (the four baseline models) | 97 GB using mflux's own allow patterns (`scripts/mflux_patterns.json`), instead of 143 GB |
++| LoRA training | A5: 1,388 steps at 512², rank 16, 143.5 min wall |
++| LoRA eval | A5 @1320: ~11 min per arm (refs / text-only) |
++| Layered episode | Context r2, 4 two-shot panels: 32.9 min summed subprocess time over 24 steps, excluding labelling and review (35.5 min from first start to last finish, which includes my labelling pause) |
++
++## 8. How to reproduce
++
++**What it takes:** Apple Silicon with ≥24 GB, macOS, Python 3.13, Node (for the compositor). Close other GPU-heavy apps. The `requirements.txt` pins are the tested environment; a fresh install from them hasn't been verified on a second machine.
++
++**Not in this repo:**
++- generated images;
++- training data;
++- the LoRA weights (`train/loras/A5-step0001320.safetensors`, which `make_panel.py` and `iterate.py` load);
++- the labelled eval set.
++
++The LoRAs, configs and an eval snapshot are in private Hugging Face repos. Git does track 10 reference crops (`data/refs/`), captions, manifests, scores and label files.
++
++**This is not a drop-in tool for other characters.** Character names, trigger words, canon questions, CLI choices and identity references are hard-coded, for example in:
++- `scripts/make_panel.py`;
++- `scripts/judge.py`;
++- `scripts/iterate.py` (`--chars panda|dragon`);
++- `scripts/make_layered.py`;
++- `eval/score.py`.
++
++To reuse it you'd change those, cut your own reference crops, and train your own LoRA on captions of what is drawn, with class nouns in the triggers.
++
++**Setup**
++```bash
++python3.13 -m venv ~/.venvs/comic-workflow
++~/.venvs/comic-workflow/bin/pip install -r requirements.txt
++export DPVD_COMIC_REPO=/abs/path/to/comic-repo          # has framework/ (compositor) and comics/
++(cd "$DPVD_COMIC_REPO/framework" && npm ci --ignore-scripts)
++~/.venvs/comic-workflow/bin/hf auth login                # FLUX 3 Image Klein is gated: accept its terms with the SAME account
++```
++
++**One layered episode, end to end.** Run each model step through `scripts/run.py` for telemetry.
++The episode must already exist in the comic repo with its four panels filled in: `scene`, `alt`, and dialogue with `bubble` and `anchorX/anchorY`. Create it with `node scripts/studio.mjs init <slug>` and select an angle. The comic repo's brief/story/art-plan stages fill the panels; an empty `panels` list fails preflight. Replace the example values below with yours.
++```bash
++PY=~/.venvs/comic-workflow/bin/python
++SLUG=2026-12-18-context                                  # example: the episode folder name
++SPEC=production/context-r2.yaml                          # its panel ids must equal the episode's panel ids
++EP="$DPVD_COMIC_REPO/.local/episodes/$SLUG"
++OUT=runs/layers/episodes/$SLUG-r2
++$PY scripts/export_episode.py $SPEC "$EP" --preflight-only
++$PY scripts/make_layered.py $SPEC --out $OUT --steps target,green
++$PY scripts/label_sheet_layers.py $SPEC $OUT          # makes label sheets only; write your labels to a file and commit it
++$PY scripts/make_layered.py $SPEC --out $OUT --steps pick,plates,compose,check,sheet
++$PY scripts/export_episode.py $SPEC "$EP" --no-generate --out $OUT
++# a layer-exact edit on a panel (moves/resizes are held for review); name every character in the panel
++$PY scripts/iterate.py --start $OUT/p1/p1.png --layers $OUT/p1/p1__layers.json \
++    --instruct "make the panda a little smaller" --chars panda --chars dragon --move-method auto --out $OUT/p1/loop
++~/.venvs/comic-workflow/bin/trackio show                 # live dashboard
++```
++
++Single panels without layers: `scripts/make_panel.py <spec.yaml> --out <dir>` (usage in its docstring). Its spec format is in `production/panels-demo.yaml`.
++
++## 9. Code map
++
++| Area | Files |
++|---|---|
++| Telemetry | `scripts/run.py`, `scripts/train_loss.py`, `scripts/sync_downloads.py`, `scripts/watch_results.sh` |
++| Eval | `eval/prompts.yaml`, `eval/score.py` (DINOv2 identity margin, leakage, CLIP, tone), `scripts/gen_batch.py`, `scripts/sheet_compare.py`, `scripts/build_gallery.py` |
++| Data | `data/coverage.yaml`, `scripts/extract_crops.py`, `scripts/cleanup_crops.py`, `scripts/make_prompts.py`, `scripts/openrouter_gen.py`, `scripts/intake_cells.py`, `scripts/review_server.py`, `scripts/vlm_audit.py`, `scripts/build_data_A5.py` |
++| Training | `train/configs/*.json` (mflux-train; absolute paths inside, so edit for your machine) |
++| Generation | `scripts/make_panel.py`, `scripts/outpaint_panel.py`, `scripts/tone_match.py` |
++| Judge | `scripts/judge.py` (`LOOP_JUDGE`), `scripts/calibrate_canon_judge.py`, `scripts/judge_*.py` |
++| Edit loop | `scripts/iterate.py`, `scripts/region_diff.py`, `scripts/noop_metric.py`, `scripts/loop_metrics.py` |
++| Layers | `scripts/layers.py`, `scripts/layers_phase1.py`, `scripts/make_layered.py`, `scripts/check_layer_exact.py`, `scripts/label_sheet_layers.py`, `scripts/refit_pick.py` |
++| Comic-repo bridge | `scripts/export_episode.py`, `scripts/stage4_stale_review_test.py`; `scripts/letter_page.py` is the earlier 007 lettering experiment |
++| Specs | `production/*.yaml` (`context-r2.yaml` is the current two-shot episode spec) |
++| Paths | `scripts/paths.py` (`DPVD_PYTHON`, `DPVD_COMIC_REPO`) |
++
++`scripts/README.md` lists every script. The `queue_*.sh` files are the exact commands behind logged results. They contain machine-specific paths and are records, not entry points.
++
++## 10. Open items
++
++- Context r2: Anuj's pick-sheet verdicts, then the artwork review, render and layout review.
++- **The A4/A5 caption-mapping bug:** fix the source mapping, rebuild A5's drops and rewrites, and retrain before crediting recaptioning.
++- Single-character panels: add a height guard without bboxes, or prefer two-shots.
++- The `--expr-detail` default is still Anuj's call.
++- 007 redo: the blind A/B sheet was shown to Anuj. "Looked fine" is recorded against it, but that attribution was assumed, not confirmed, and there was no per-row preference, so there's no comparative verdict yet.
++- Never run: the Codex batch-04 data pack.
++- Contact shadows under layered characters are absent.
++- A pointing gesture doesn't follow a layer move.
+diff --git a/Local Comic Generation for Devpanda and Vibe Dragon_ FLUX.2 Klein 4B LoRA on a 24 GB M5 Pro.md b/docs/research/Local Comic Generation for Devpanda and Vibe Dragon_ FLUX.2 Klein 4B LoRA on a 24 GB M5 Pro.md
+similarity index 100%
+rename from Local Comic Generation for Devpanda and Vibe Dragon_ FLUX.2 Klein 4B LoRA on a 24 GB M5 Pro.md
+rename to docs/research/Local Comic Generation for Devpanda and Vibe Dragon_ FLUX.2 Klein 4B LoRA on a 24 GB M5 Pro.md
+diff --git a/deep-research-report.md b/docs/research/deep-research-report.md
+similarity index 100%
+rename from deep-research-report.md
+rename to docs/research/deep-research-report.md
+diff --git a/research-1.md b/docs/research/research-1.md
+similarity index 100%
+rename from research-1.md
+rename to docs/research/research-1.md
+diff --git a/notes/README.md b/notes/README.md
+new file mode 100644
+index 0000000..e1ccf7e
+--- /dev/null
++++ b/notes/README.md
+@@ -0,0 +1,19 @@
++# notes/
++
++The written record of the experiment. Start with `../docs/GUIDE.md`. Come here for detail and evidence.
++
++| File / pattern | What it is |
++|---|---|
++| `journal.md` | The dated lab notebook: every step, number, failure and correction, in order. Corrections are recorded as new entries; earlier wrong claims are left in place. |
++| `findings.md` | Per-stage digest of the journal (written 2026-12-17, Codex-verified then; later additions dated inline). |
++| `pipeline.md` | Notes on the production pipeline. |
++| `plan-*.md` | Each plan as written *before* the work, with Codex's verdict and the revisions adopted. |
++| `codex-review-*.md` / `codex-review-*.json` | Codex's independent reviews (read-only runs) of plans, diffs and result claims. |
++| `codex-prompt-*.md` | The exact prompts given to Codex for the episode-stage reviews. |
++| `review-request-*.md` / `review-*.diff` | What was sent to Codex for a diff or results review. |
++| `stage4-public-docs-draft.md` | Draft of the comic-repo docs change (applied locally there). |
++| `figures/` | Label files (`*.jsonl`, with the labeller per row and the date per row or per file), tables (`*.md`) and sheets. Images are git-ignored. |
++
++Who labelled what:
++- Rows tagged `claude-visual (...)` are labels by the coding agent, not by a human.
++- Anuj's own calls are in files or rows that say so, e.g. `*-anuj.jsonl`, and are quoted verbatim.
+diff --git a/notes/codex-review-guide-final.md b/notes/codex-review-guide-final.md
+new file mode 100644
+index 0000000..35efcf3
+--- /dev/null
++++ b/notes/codex-review-guide-final.md
+@@ -0,0 +1,45 @@
++# Verdict: FAIL
++
++The rewritten guide is substantially improved, and the corrected experimental results hold up. However, the documented reproduction workflow still fails, and several companion files retain earlier errors.
++
++I compared the working files against `notes/review-guide-restructure.diff`. **`README.md`, `notes/README.md` and `requirements.txt` are byte-identical to the versions previously reviewed.**
++
++## 1. Outstanding findings from the original 20
++
++| Original finding | Severity | Remaining issue |
++|---|---|---|
++| #5 | High | `docs/GUIDE.md:421–423` — The `OUT` assignment fails syntax checking in both Bash and Zsh. The quoted `EP` still contains literal placeholders. Furthermore, `studio.mjs init` creates an empty `panels` array, which fails exporter preflight. Require a populated, validated episode. |
++| #7 | Medium | `requirements.txt:3–18` — Still missing `torchvision==0.29.2`. I reconfirmed its presence in all 330 freezes, versus 280 for `mlx-vlm`. The claim that every result used every listed version remains inaccurate. |
++| #8 | Medium | `README.md:4`, `docs/GUIDE.md:56` — “Full telemetry” and “Every run” remain overly absolute. The guide otherwise qualifies review coverage appropriately. |
++| #11 | Medium | `README.md:13` — “Best identity margin 0.349” remains misleading. A5 text-only scored 0.352 and Qwen scored 0.353. Say “A5 with references: 0.349.” |
++| #13 | Medium | `README.md:18–21`, `docs/GUIDE.md:362` — The README omits candidate denominators and experimental limitations. “Beat every repaint” overstates removals, where 5/16 repaint candidates succeeded across 3/4 instructions. |
++| #16 | Medium | `README.md:24–26` — Still omits FR 1 / TR 2 and claims tails land on speakers. All four tips stop short, within 0.03 panel widths. |
++| #17 | Low | `docs/GUIDE.md:121,381,385` — The displayed rounded costs sum to $4.11, although the correct underlying total rounds to $4.12. Use $3.9728 + $0.1438 = $4.1166. The 35.5-minute elapsed interval includes the intervening labelling commit at 09:10:15. Only the 32.9-minute subprocess sum excludes that work. |
++| #18 | Medium | `README.md:48–52` — Still implies all generated images and training data are backed up privately. Verified uploads cover LoRAs, configs and an evaluation snapshot. Git tracks ten reference PNGs. |
++| #19 | Low | `docs/GUIDE.md:460` — The unresolved comparative verdict is correct. However, `notes/figures/007-blind-ab-anuj.jsonl:1` explicitly says attribution of “looked fine” to the sheet was assumed, unconfirmed. |
++| #20 | Low | `scripts/README.md:5,50`, `notes/README.md:8,15` — The outpainting description still ends mid-word, entry commands remain largely absent, the digest date is stale, and row-level dates are not universal. |
++
++**Resolved or acceptably qualified:** #1, #2, #3, #4, #6, #9, #10, #12, #14 and #15.
++
++The A5 provenance correction is particularly well handled in the guide. The distinction between measured checkpoint performance and unproven causal attribution is now clear.
++
++## 2. Additional errors and inconsistencies
++
++- **Medium — `scripts/fetch.sh:16–21`** — An invalid `DPVD_PYTHON` leaves the include list empty, and execution continues to `hf download`. I reproduced the empty argument list without downloading anything. Abort if pattern extraction fails or returns zero patterns.
++- **Medium — `notes/findings.md:10–11,47–50`** — The headline still credits caption truth with the improvement, contradicting the new correction further down.
++- **Medium — `notes/findings.md:29,93,98`** — The digest retains the published-only crop description, the unqualified S2 judge count of 13/24, and the inaccurate description of the flip rule.
++- **Low — `docs/GUIDE.md:164`** — “Dropped 98 audit-flagged images” implies the audit matched those images. Prefer “Dropped 98 images using the recorded audit mappings,” given the subsequent provenance correction.
++- **Low — `docs/GUIDE.md:257`** — The exploratory qualification is good, but the smile control was weak because S2 already smiled.
++- **Low — `docs/GUIDE.md:121`** — The cited ledger is excluded by `.gitignore:1`. Mark it as a local artifact for readers working from a checkout.
++
++## 3. Verification that passed
++
++- Relative `DPVD_COMIC_REPO` override passed actual Context r2 preflight for all four panels.
++- All changed Python files parsed successfully. Both modified shell scripts passed Zsh syntax checks.
++- All Python and shell scripts are represented in the script index.
++- The corrected loop metrics, A2 row, pick validation, Stage 4 qualifications and Context proof status agree with the evidence.
++- `git diff --check` passed.
++
++**Recommendation:** Keep the restructure. Fix the executable setup example and synchronize the README, requirements and digest before publication. The experimental corrections themselves do not require another rewrite.
++
++Read-only review completed. No repository or vault files were changed.
+\ No newline at end of file
+diff --git a/notes/codex-review-guide-restructure-results.md b/notes/codex-review-guide-restructure-results.md
+new file mode 100644
+index 0000000..32b445d
+--- /dev/null
++++ b/notes/codex-review-guide-restructure-results.md
+@@ -0,0 +1,114 @@
++**Verdict: AGREE WITH CHANGES.** The restructure is sound for the existing command-line workflow. The guide needs corrections before publication, including one newly discovered issue with the A5 training-data provenance.
++
++**A. Path verification:** Your evidence is sufficient for the existing venv and sibling-repo workflow. I independently compared all nine old/new values, including `letter_page.FW`, verified all 43 original crop pixels, loaded both lettering fonts, checked the hookup re-export artifacts and recomputed clearance. The three research moves are exact renames. The portability exceptions below remain.
++
++**B. Guide verification:** The principal evaluation tables, hookup counts, Context counts, training duration and proof status check out against the artifacts. The following findings qualify that conclusion.
++
++## Numbered findings
++
++1. **High — `docs/GUIDE.md:129–154,329` — A5 caption provenance is materially wrong.**  
++   Comparing the training PNGs by SHA-256 against the approved manifest revealed **123/365 incorrect source mappings** in `data/captions-A4.jsonl`, inherited by A5. Identical cell filenames across teacher models caused source collisions.
++
++   | A5 operation | Recorded | Used another image's audit |
++   |---|---:|---:|
++   | Dropped images | 98 | 34 |
++   | View rewrites | 53 | 19 |
++
++   Reapplying the same rules against the correct image mappings yields **95 drops and 49 view rewrites**, with 33 inclusion decisions changing. For example, `data/captions-A4.jsonl:74` associates a FLUX 3.1 image with Hunyuan's audit. Compare `data/manifest.jsonl:77` and `data/audit/vlm-anthropic--claude-haiku-5.5.jsonl:78,107`.
++
++   The measured A5 scores remain valid for the checkpoint actually trained. The claim that accurate recaptioning caused the improvement is unproven. Correct the provenance and rerun before making that attribution.
++
++2. **High — `scripts/paths.py:11`, `scripts/export_episode.py:55–60` — relative overrides break the exporter.**  
++   I reproduced this with `DPVD_COMIC_REPO=../dev-panda-and-vibe-dragon`. Node resolves the relative studio path from the framework directory, duplicating the repo name. Default preflight passes. Resolve the override to an absolute path, preferably with `expanduser().resolve()`.
++
++3. **Medium — `scripts/run.py:30`, `extract_crops.py:17`, `letter_page.py:38`, `make_layered.py:44`, `run_layer_chain.py:18`, `stage4_stale_review_test.py:18` — module-import regression.**  
++   All six previously imported from the repo root and now fail with `ModuleNotFoundError: No module named 'paths'`. Direct script execution works. Support package-relative imports as well, or explicitly limit compatibility to direct script invocation. `export_episode.py` already inserts the scripts directory first.
++
++4. **Medium — `scripts/README.md:4,119–122` — two active shell tools retain hard-coded interpreters.**  
++   `scripts/fetch.sh:16` and `scripts/watch_results.sh:5` still use `~/.venvs/comic-workflow/bin/python`. These are active tools, separate from the historical queues. All nine intended Python locations are covered, but machine paths are not yet centralized across all active tools.
++
++5. **High — `docs/GUIDE.md:353–386`, `README.md:31–37` — a fresh checkout cannot execute the documented workflow.**  
++   Missing prerequisites include:
++   - The private adapter at `train/loras/A5-step0001320.safetensors`, required by `make_panel.py:37,92–93`.
++   - Node and installed framework dependencies. The successful hookup used `npm ci --ignore-scripts` inside `framework/`.
++   - An initialized, valid `episode.json` beneath an allowed episode root.
++   - Venv activation or absolute executable paths for `hf` and `trackio`.
++
++   The placeholder paths containing angle brackets also require substitution before shell execution. Provide executable examples using shell variables.
++
++6. **High — `docs/GUIDE.md:363–366` — “character-agnostic” is incorrect.**  
++   Character names, triggers, prompts, identity references, verification questions and CLI choices are hard-coded. See `scripts/make_panel.py:37–38`, `scripts/judge.py:31–37`, `scripts/iterate.py:998`, `scripts/make_layered.py:50–54` and `eval/score.py:83–95`. Substituting characters requires code changes alongside new data and weights.
++
++7. **Medium — `requirements.txt:3–18` — missing `torchvision==0.29.2`.**  
++   It appears in **all 330 recorded environment freezes**, and the plan explicitly includes it. Its availability affects Transformers image preprocessing. All 15 listed pins match the current venv. `mlx-vlm` was absent from the first 50 freezes because it was installed later. Describe these as tested environment pins, with fresh-install reproducibility still unverified.
++
++8. **Medium — `docs/GUIDE.md:27–39,52` — several absolute claims need narrowing.**  
++   - Production panel generation and LoRA training ran locally. Teacher generation and the vision audit used OpenRouter.
++   - Text-free is the generation objective. The model occasionally produced lettering, symbols and balloon fragments (`journal.md:510,617`).
++   - The loop keeps a judge resident while switching image generators (`iterate.py:61–82`).
++   - The roughly 25 images per character was a planning heuristic.
++   - Independent review and telemetry were extensive, but the records do not establish universal coverage of every action.
++   - The three research reports did not unanimously estimate months of sub-1B work. `docs/research/research-1.md:190` says multi-week R&D.
++
++9. **Medium — `docs/GUIDE.md:94–106` — clarify baseline conditions.**  
++   Both initial FLUX baselines ran under approximately **12–13 GB swap** (`journal.md:103`). The 9B run peaked at **23.17 GB**, approximately 23.2 GB, and was terminated by the background-job reaper under critical memory pressure after 3/20 images. Its date was December 13. FLUX 3 already achieved 8/8 without boxes. Boxes primarily improved Dragon's regional identity margin from **0.360 to 0.449**.
++
++10. **Medium — `docs/GUIDE.md:111,126,129–131,152` — correct dataset descriptions.**  
++    The 43 crops comprise **28 published-episode crops and 15 draft crops** from `seamless` and `apologise`. The 98 recorded drops comprise **89 OpenRouter cells and 9 local FLUX images**. The audit figures of 236/365 flagged and 140 single-character view mismatches check out. Its view and anatomy judgments were noisy (`journal.md:536–543,580–582`). `intake_cells.py` splits, cleans and preserves reviewed cells, with no content-deduplication implementation.
++
++11. **Medium — `docs/GUIDE.md:141–155`, `README.md:13` — qualify “best identity” and restore A2.**  
++    Correct A5 margins are **0.349 with refs and 0.352 text-only**. Qwen scored **0.353** on the earlier baseline. Describe A5 as the best tested LoRA checkpoint for single-character identity. A2 is missing from the planned A0–A5 history. Its short-prompt refs result was **0.326 / 1.00 / 0.511** for margin, placement and tone. A5 also changed evaluation prompts, so tone comparisons and causal conclusions need qualification (`journal.md:496–511,602`).
++
++12. **Medium — `docs/GUIDE.md:178,192–207` — distinguish historical loop metrics from corrected comparisons.**  
++    The printed trial 3/4 numbers match the original journal. The later ambiguity-excluded metrics differ:
++
++    | Trial | Good accepted | Candidate precision | Candidate recall |
++    |---|---:|---:|---:|
++    | 3 | 18/31 | 28/30 | 28/43 |
++    | 4 | 38/43 | 67/73 | 67/72 |
++    | 5 | 45/52 | 78/86 | 78/87 |
++
++    See `notes/figures/loop-trial{3,4,5}-metrics.md:3–10`. Trial 5 changed evaluation sets and guards, with 80/112 labels carried forward. It is not a controlled before/after comparison. Trials 1 and 2 are also absent from the planned history. MiniCPM parsed **39.5%** of responses, so “didn't parse” overstates its failure.
++
++13. **Medium — `docs/GUIDE.md:219–232,330`, `README.md:16–21` — layered comparisons need denominators and limitations.**  
++    The reported counts are correct. They cover two scenes, one agent labeller, one deterministic layer candidate versus four repaint candidates per instruction, and post-hoc fixes with partially unblinded relabelling. Repaint removals succeeded on at least one candidate in **3/4 instructions**. Layer removal also removes attached props. The judge's **13/24** applies to S2 alone. Across both scenes it passed **25/36** bad blend moves. Expression-detail results are exploratory, with four candidates per cell and a weak smile control. See `notes/figures/layers.md:67,126,151–156,208–210,289–308`.
++
++14. **High — `docs/GUIDE.md:73,248–257` — pick rules and validation are incompletely described.**  
++    - Selection uses the **first passing seed**, with no best-quality ranking (`make_layered.py:210–211`).
++    - Flip requires **at least three negative margins and zero positive margins**, using ±0.01 thresholds.
++    - Glasses calibration had one known negative. Logo calibration had five confirmed positives and one borderline case. Wings and clothing are diagnostic only.
++    - The fit result **27/5/2/1** requires four mirrored relabels and the S10 correction, and excludes **one uncertain pass**. Raw labels give **22/10/2/1 plus one uncertain pass**.
++    - Fresh-test **19/3/1/1** is correct. S14 actually **selected an unusable Dragon**. The gesture failure reached the composite.
++
++    Source: `notes/plan-layered-pick-v3.md:45–51,61–94`. Include the earlier v2 validation result **18/4/6/7** for context.
++
++15. **Medium — `docs/GUIDE.md:263–286,338` — Stage 4 claims need qualification.**  
++    Preflight requires exactly **1024×1024** for `integrated-grid-v1` and checks supplied bbox tops ≥450. It cannot establish actual figure clearance beforehand. Hookup achieved 0 bubble pixels, but p3 retained an `above_balloon_line` warning. The stale-review test used **synthetic receipts**. Facing flips had already been exercised during S6 refitting. Finally, the p1 canon false-reject correction was made **against Codex's mistaken review**, reversing the attribution at line 338. See `notes/plan-stage4-hookup.md:96–98,116–132`.
++
++16. **Medium — `docs/GUIDE.md:304–311,322–325`, `README.md:23–27` — Context results are numerically correct with these corrections.**  
++    R1 needed shrinking on **p1 and p4 only**, with initial overlaps of **7,972 and 736 px** respectively. R2's speaker distances are:
++
++    | Panel | Tip distance in panel widths | Bubble overlap |
++    |---|---:|---:|
++    | p1 | 0.0116 | 0 px |
++    | p2 | 0.0135 | 0 px |
++    | p3 | 0.0079 | 0 px |
++    | p4 | 0.0129 | 0 px |
++
++    All four are within tolerance. All have zero speaker `tail_px`, so the README should say “within 0.03 panel widths” instead of implying contact. Include **FR 1 / TR 2** alongside TA 29 / FA 0. Eight of 32 r2 green-source images are byte-identical to r1, limiting independence. The p4 Dragon also reaches the bottom edge. The proof and pending approval wording is correct.
++
++17. **Medium — `docs/GUIDE.md:345–349` — correct cost and timing labels.**  
++    OpenRouter generation was **$3.972783**, audit **$0.143811**, total **$4.116594**. The 97 GB versus 143 GB comparison concerns the four baseline download sets. A5's **8,608.9 s = 143.5 min**, 1,388 steps, and approximately 11 minutes per evaluation arm are correct. Context's **32.9 minutes** is summed subprocess wall time across 24 runs, including matte, compose and sheet operations. It excludes in-process picking and review. First start to last finish was **35 min 30 s**.
++
++18. **Medium — `docs/GUIDE.md:375–386`, `README.md:48–52` — workflow and repository-content caveats.**  
++    For the r2 two-shots, use `--chars panda --chars dragon` so both characters receive identity and guard checks. The label-sheet command creates images only. Labels must be recorded separately. Git tracks **10 reference PNGs**, manifests, captions, scores and label files. The verified private HF uploads cover LoRAs/configs and an evaluation snapshot. The evidence does not establish that every generated image and training dataset was uploaded.
++
++19. **Medium — `docs/GUIDE.md:411` — the 007 blind comparison was prepared and shown.**  
++    `runs/007-blind/blind-ab.png` and its key exist. `notes/figures/007-blind-ab-anuj.jsonl:1` records “looked fine” with explicitly uncertain attribution and no per-row preference. Correct status: **blind sheet produced, comparative verdict unresolved**. Batch 04 remains unrun.
++
++20. **Low — `scripts/README.md:5,12,22,50–51,67,85,93–115`, `notes/README.md:7–15` — index quality and accuracy.**  
++    Every script is indexed, but numerous descriptions are truncated mid-sentence and the planned entry commands are missing. Several label files lack row-level dates, including `loop-trial3-human.jsonl`. The findings digest also contains December 18 additions despite its December 17 heading. Correct the index descriptions accordingly.
++
++**Recommendation:** Retain the restructure. Address findings 1, 2, 5, 6 and 14 before treating the guide as reproducible or publication-ready. Keep Context r2 explicitly provisional.
++
++Read-only review completed. No repository or vault files were changed.
+\ No newline at end of file
+diff --git a/notes/codex-review-guide-restructure.md b/notes/codex-review-guide-restructure.md
+new file mode 100644
+index 0000000..0377f6e
+--- /dev/null
++++ b/notes/codex-review-guide-restructure.md
+@@ -0,0 +1,15 @@
++**Verdict: AGREE WITH CHANGES**
++
++1. **The proposed restructure is not yet shown to be safe.** The claim that moving the three root reports is safe needs a complete reference search: the plan only says to grep and update references, while tracked run configs and notes can also depend on those paths. More importantly, the plan’s description of the repo is stale or unsupported by this checkout: `git ls-files` includes no `runs/` tree, and `scripts/` contains more than the stated 41 core tools and 47 queue scripts. See [plan-guide-restructure.md](notes/plan-guide-restructure.md:5) and the tracked-file inventory; the plan’s `runs/*/config.json` dependency claim at line 17 is not verifiable from tracked files here.
++
++   The plan also proposes a `requirements.txt` pinned from one working venv without specifying versions for several packages or explaining platform-specific dependencies. That is not enough to establish a reproducible setup on another machine. See [plan-guide-restructure.md](notes/plan-guide-restructure.md:14).
++
++2. **The `scripts/paths.py` change is not behavior-preserving as written, and the verification is incomplete.** `scripts/letter_page.py` hard-codes the framework path at [letter_page.py](scripts/letter_page.py:38); the plan says only nine spots import from `paths.py` and describes a shared comic-repo path, so it does not account for this separate external location. The other listed comic-repo references are in [extract_crops.py](scripts/extract_crops.py:17) and [run.py](scripts/run.py:30); the four Python executable constants are in [export_episode.py](scripts/export_episode.py:37), [make_layered.py](scripts/make_layered.py:44), [run_layer_chain.py](scripts/run_layer_chain.py:18), and [stage4_stale_review_test.py](scripts/stage4_stale_review_test.py:19).
++
++   `sys.executable` may not equal `~/.venvs/comic-workflow/bin/python` when scripts are invoked through another interpreter. Also, `ROOT.parent / "dev-panda-and-vibe-dragon"` needs to be checked against the actual repo layout, not just asserted in the plan. The proposed print comparison only checks values before the switch; `py_compile` checks syntax, not runtime behavior. `export_episode --preflight-only` and `--no-generate` do not cover all affected scripts or their subprocesses. Add `letter_page.py`’s framework location and verify actual invocation paths and outputs for every changed script.
++
++3. **The guide outline risks presenting provisional results as settled.** The journal says the Context r2 proof was shown to Anuj and the real render awaits the artwork gate; the outline’s “Last results” should call this a proof and state that the gate is pending ([journal.md](notes/journal.md), 2026-12-18 Context entry; [plan-guide-restructure.md](notes/plan-guide-restructure.md:48)). It should also preserve the caveats around pick-validation labels and false accepts, human checks for pose/gesture/cropped torsos, and known judge blind spots, rather than implying the automated pick or judge establishes quality ([findings.md](notes/findings.md), Layered panels section).
++
++   The outline should include the journal’s material corrections and failures, especially the Xet measurement correction and the actual model trainability limits. The journal explicitly retracts the earlier “Xet hangs” diagnosis and says FLUX 3/MOSS training requires cloud tooling; a guide that summarizes only the initial claims would mislead (see [journal.md](notes/journal.md), entries dated 2026-12-12).
++
++4. **More publication review is needed.** The plan itself identifies private HF repository IDs, quoted decisions, spend-ledger details, comic crops, and account details. The tracked-file inventory also includes evaluation labels, review context, and judge outputs; those deserve a privacy and consent review before publication. The repo contains third-party model and adapter references, generated data, and comic imagery, so check model, dataset, and image licenses and redistribution rights before publishing. The `.git` report also shows 7.13 GiB total loose objects, 169.53 MiB of garbage, and a warning about a temporary object; the plan’s “almost all unreachable” claim is not established by `git count-objects -vH` alone ([plan-guide-restructure.md](notes/plan-guide-restructure.md:11); command output).
+\ No newline at end of file
+diff --git a/notes/findings.md b/notes/findings.md
+index 6b659fa..2467b3d 100644
+--- a/notes/findings.md
++++ b/notes/findings.md
+@@ -1,4 +1,4 @@
+-# Findings: local comic generation for Dev Panda & Vibe Dragon (as of 2026-12-17)
++# Findings: local comic generation for Dev Panda & Vibe Dragon (as of 2026-12-17; later additions dated inline)
+ 
+ Results per stage, distilled from `notes/journal.md` (the dated record, including failures) and `notes/figures/`.
+ Numbers are copied from there; each section names its source. Machine: M5 Pro, 24 GB; mflux 0.24, mlx 0.32.
+@@ -7,8 +7,9 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are
+ ## Headline
+ 1. **Generation runs locally on 24 GB.** FLUX.2 klein 4B q8 + our A5 LoRA makes single-character panels in ~15–28 s;
+    FLUX 3 Klein q8 + refs + bboxes makes two-shots in ~85 s. LoRA training (512², rank 16) fits: peak ~17–19 GB.
+-2. **What decided quality was data truth and prompt format, not the model size.** Short caption-style prompts lifted
+-   two-shot placement 0.70 → 0.95–1.00; recaptioning to what is drawn (A5) gave the best identity.
++2. **Prompt format and data mattered more than model size.** Short caption-style prompts lifted two-shot placement
++   0.70 → 0.95–1.00. A5 (recaptioned + class nouns) scored the best LoRA identity, but see the 2026-12-19 correction
++   below: its caption provenance was partly wrong, so the credit to recaptioning is not established.
+ 3. **Editing with the 4B model is the weak link.** Moves, removals and whole-panel edits break backgrounds; the local
+    judge passes many of those. **Layered panels** (plate + RGBA character layers) fix moves and removals exactly.
+ 4. **The local judge (Qwen3-VL-8B) is useful but not trustworthy alone**: it cannot score removals, no-op edits,
+@@ -26,8 +27,9 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are
+ - References carry identity but anchor the viewpoint to their own 3/4 views (rear, profile, strong expressions fail).
+ 
+ ## Stage 2: dataset (journal 2026-12-13)
+-- Published crops: 22 Panda + 13 Dragon + 8 two-shots; text removed by a FLUX 3 edit (43 crops, 2 edit defects).
+-- Fill: local FLUX 3 (30), OpenRouter teachers ($4.12 of $5, ledger `data/incoming/openrouter/ledger.jsonl`).
++- Comic crops: 43 (28 from published episodes, 15 from the seamless/apologise drafts); 22 Panda + 13 Dragon + 8
++  two-shots; text removed by a FLUX 3 edit (2 edit defects).
++- Fill: local FLUX 3 (30), OpenRouter teachers ($4.12 of $5, local ledger `data/incoming/openrouter/ledger.jsonl`, git-ignored).
+   Acceptance (bulk approvals, so an upper bound): Hunyuan 158/161, Nano Banana 3 119/119, Seedream 9/9, FLUX 3.1 9/9.
+   $/approved cell (batch-02/03): Hunyuan ≈ $0.0066, FLUX 3.1 ≈ $0.0083, Seedream ≈ $0.018, Nano Banana 3 ≈ $0.027.
+ - VLM audit ($0.14): 65% of training images had ≥1 flag; ~140 view captions did not match the image (the captions
+@@ -44,7 +46,10 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are
+ | **A5 text** | short3 | **0.352** | 1.00 | 0.237 | 0.303 | 0.706 |
+ - A0 (40 real crops) already taught identity + style; LoRA trained on base transfers to distilled 4B.
+ - Teacher data taught rear views and canon (A2/A3); prompt format mattered more than the data change (A1/A2 short).
+-- A5 = recaptioned to what is drawn + class nouns ("wingless dragon"): best identity. Still failing: pure profile
++- A5 = recaptioned to what is drawn + class nouns ("wingless dragon"): best identity.
++  **Correction 2026-12-19:** 123/365 A4/A5 caption records point at a same-named Hunyuan cell (true sources: Nano
++  Banana 105, FLUX 3.1 9, Seedream 9), so A5's audit-based drops/rewrites for those used the wrong audit. Scores stand;
++  the causal credit to recaptioning is not established (journal 2026-12-19). Still failing: pure profile
+   (comes out 3/4), text-only Panda loses spectacles, `</>` hoodie logo with refs, wings on "dragon leans over".
+ - Runs B (separate LoRAs) and C (MOSS, cloud) were not run: FLUX 3 + bboxes solved two-shot placement instead.
+ - LoRAs A0–A5 + configs: private HF repo `<personal>/dpvd-lora`.
+@@ -87,12 +92,13 @@ InternVL3.5-1B, Qwen3-VL-2B and MiniCPM-V-4.6 were dropped (flag everything / do
+ - Loop route (`--move-method auto`, opt-in): layout ops → layers, held for review; edits → blend. Chain test P3 5/5.
+ - `--expr-detail` (feature text in the editor prompt): "surprised" 13/16 vs 7/16 (one blind relabel of all arms);
+   smile control 16/16. Default not changed yet (Anuj's call).
+-- The judge passed 13/24 bad blend moves and 0/4 good "surprised" blend edits: judge is advisory for these ops.
++- The judge passed 13/24 bad blend moves in S2 (25/36 across P3 + S2) and 0/4 good "surprised" blend edits: judge
++  is advisory for these ops.
+ - Anuj: "looked fine" (P3 Phase 1 sheet), "fine" (expr-detail + chain sheets): sheet-level, not per-tile labels.
+ - Layered production (`scripts/make_layered.py`, opt-in; journal 2026-12-18): target + 4 green layer seeds +
+   automatic pick + FLUX 3 plate + compose; every emitted manifest recomposes exactly. Pick rules v3 on a fresh
+   4-panel test (my labels before the pick): 19 good layers accepted, 1 lost, 3 bad accepted (a gesture mismatch),
+-  1 bad rejected; all 4 panels layered. The pick checks matte, identity, facing (flips when the seeds disagree),
++  1 bad rejected; all 4 panels layered. The pick checks matte, identity, facing (flips all layers when ≥3 seeds have DINO margin < −0.01 and none > +0.01),
+   spectacles and logos; pose, gesture and cut-off torsos stay a human check on the pick sheet.
+ 
+ ## Process lessons (for the articles)
+diff --git a/notes/journal.md b/notes/journal.md
+index c009eb9..9c1a119 100644
+--- a/notes/journal.md
++++ b/notes/journal.md
+@@ -1018,3 +1018,24 @@ Conclusion: two-shots should come from FLUX 3 (bbox optional); the 4B LoRA is fo
+   - Pick vs my labels: TA 29 / FA 0 / FR 1 (p4 dragon s3, matte) / TR 2. Both TRs are laptop-lid logos caught by the canon logo gate.
+   - Codex first asked for r2 art at the art-plan gate. I pushed back that it is a pre-generation gate, and it passed with clearance deferred to the artwork review.
+   - The proof (`runs/stage4/episodes/2026-12-18-context-r2-proof`) was shown to Anuj.
++
++## 2026-12-19 — CORRECTION: A4/A5 caption records point at the wrong source for 123/365 images; guide + repo restructure
++Found by Codex while it verified `docs/GUIDE.md`. I verified it independently:
++- Method: I hashed each `train/data-A4/<image>.png` against `data/captions-A4.jsonl` `source`, which matched for 242 and **mismatched for 123**. I then hashed it against every teacher cell.
++- All 123 are real teacher images whose record names the same-named **Hunyuan** cell. The true sources are Nano Banana 3 (105), FLUX 3.1 (9) and Seedream (9). Example: `t-flux31-b02-dragon-turnaround__c3` → `openrouter-tencent--hy-image-v3.5-preview/...`.
++- Cause: cell filenames repeat across teacher models, and the A4 build looked sources up by filename.
++
++What this affects and what it doesn't:
++- The trained pixels were the right images.
++- A5's audit-driven drops and view rewrites for those 123 were decided from another image's audit.
++- Codex's re-application with the correct mappings gives 95 drops and 49 rewrites, instead of 98 and 53, with 33 inclusion decisions changing. That recount is not re-run by me.
++- **A5's measured scores stand. The attribution "caption truth caused the A5 gain" (entries of 2026-12-14) is not established.** The class nouns changed in the same run.
++- Open: fix the mapping, rebuild data-A5 and retrain.
++
++Same session:
++- `docs/GUIDE.md` (the complete guide), plus `README.md`, `scripts/README.md`, `notes/README.md` and `requirements.txt`.
++- The research reports moved to `docs/research/`.
++- `scripts/paths.py` added: `DPVD_PYTHON`, `DPVD_COMIC_REPO` (absolute-resolved). It replaces 9 hard-coded paths in 7 scripts; `fetch.sh` and `watch_results.sh` honour `DPVD_PYTHON`.
++- Verified that values are equal before and after. The hookup re-export art, sha and clearance are byte-identical, the stale-review test passes, the layered check is exact, `run.py` records the same comic-repo sha, and a relative override now works.
++- Plan and two Codex reviews: `notes/plan-guide-restructure.md`, `notes/codex-review-guide-restructure*.md`.
++- Other guide corrections from Codex were adopted after spot checks. They are listed in `notes/codex-review-guide-restructure-results.md`: A2 row, ambiguity-excluded loop metrics, raw pick-fit counts, synthetic stale-test receipts, costs, and reversed review attribution.
+diff --git a/notes/plan-guide-restructure.md b/notes/plan-guide-restructure.md
+new file mode 100644
+index 0000000..eca656b
+--- /dev/null
++++ b/notes/plan-guide-restructure.md
+@@ -0,0 +1,87 @@
++# Plan: a complete guide to the experiment + make the repo usable by someone else (2026-12-19)
++
++Anuj: "can you create a complete guide of this experiment and steps we tried, what worked what failed, what were the
++last results. Anyone who wants to do the same: some code reference to your git repo (see if that needs to be
++reformatted/structured first)".
++
++## Assessment of the repo as it stands
++- Works for us, not for a newcomer:
++  - no README and no requirements file;
++  - `scripts/` mixes 41 core tools with 47 one-off `queue_*.sh` run records;
++  - 133 notes files with no index;
++  - 3 research reports loose at the root.
++- Portability: 4 core scripts hard-code `~/.venvs/comic-workflow/bin/python` (export_episode, make_layered, run_layer_chain, stage4_stale_review_test). 5 hard-code the comic repo location (export_episode, extract_crops, letter_page, run.py, stage4_stale_review_test). The queue scripts and `production/007-finish.sh` use absolute `~` and `~/.venvs` paths.
++- Git: there is no remote. `.git` is 7.1 GiB, almost all of it loose *unreachable* objects. The largest reachable blob is 0.4 MB, and there's 170 MB of tmp garbage.
++- Nothing secret is tracked: the scan for API keys and tokens found none. Tracked files do contain private HF repo ids (`<personal>/dpvd-*`), Anuj's quoted decisions, the OpenRouter spend ledger summary, and crops of the published comics in `data/refs/`.
++
++## Decision: restructure without breaking anything (no moves of scripts)
++Moving or renaming scripts would break the exact commands recorded in the journal, run configs (`runs/*/config.json`), queue scripts, commit messages and Codex reviews. So:
++
++1. `README.md` (new, at the root): what it is, the headline results, the hardware it needs, setup, the 3 commands that matter, the repo map, and links to the guide and notes.
++2. `docs/GUIDE.md` (new): the complete guide (outline below). It is distilled from `notes/journal.md`, `notes/findings.md`, plan/review notes and the run outputs of the last two days. Every number gets a source pointer.
++3. `requirements.txt` (new): pinned top-level packages from the working venv (mflux 0.24.0, mlx 0.32.5, mlx-vlm, trackio, torch/torchvision for DINOv2, transformers, opencv-python, pillow, numpy, PyYAML, huggingface_hub). Generated from `pip freeze` for exactly those names.
++4. `scripts/README.md` (new): an index grouped by pipeline stage. Core tools come first, with one-line purpose and entry command. The `queue_*.sh` files are listed as historical run records: exact commands with machine-specific paths, kept so results stay reproducible, not meant to be run as-is.
++5. `notes/README.md` (new): what each kind of note is (journal = dated record incl. failures; findings = digest; `plan-*` + `codex-review-*` + `review-*.diff` = the review trail; `figures/` = labels, tables, sheets).
++6. `git mv` the three research reports into `docs/research/`. I grep for references first and update any that are found.
++7. Portability, a small code change: a new `scripts/paths.py`.
++
++   ```python
++   PY = os.environ.get("DPVD_PYTHON", sys.executable)
++   COMIC_REPO = Path(os.environ.get("DPVD_COMIC_REPO", ROOT.parent / "dev-panda-and-vibe-dragon"))
++   ```
++
++   The 9 hard-coded spots import from it.
++   - On this machine the values are identical: every script is launched with the venv python, so `sys.executable` is that venv, and `ROOT.parent / "dev-panda-and-vibe-dragon"` equals the old `Path.home() / "Projects/asadani/tools/dev-panda-and-vibe-dragon"`.
++   - Verification:
++     1. Print the old and new values side by side before the switch; they must be equal.
++     2. `py_compile` all touched files.
++     3. `export_episode.py production/stage4-hookup.yaml <hookup episode> --preflight-only` and `--no-generate` into a scratch copy must give a byte-identical `art/*.png`.
++     4. `make_layered.py production/context-r2.yaml --steps check` on the existing run must still pass.
++   - The queue scripts are not touched (they are historical records).
++
++## Guide outline (docs/GUIDE.md)
++1. **Goal and constraints.**
++   - What we wanted: local, text-free panel art for a graphite-style comic, plus an existing deterministic compositor.
++   - What we ruled out, and why: sub-1B model, vector rigs, 9B.
++2. **Hardware and stack.** M5 Pro 24 GB; mflux/mlx versions; what "24 GB" really means (≈10 GB free with apps open).
++3. **Architecture that won.** Text-free art from local models, and lettering and layout by the compositor.
++   For the art itself:
++   - single characters: 4B + LoRA;
++   - two-shots: FLUX 3 + bounding boxes;
++   - production: layered panels (plate + RGBA layers, automatic pick), with a human pick-sheet sign-off and a balloon-clearance measurement.
++4. **Stage by stage: what we tried, numbers, what worked, what failed.** Each gets a table:
++   - Stage 1 baselines;
++   - Stage 2 data;
++   - Stage 3 LoRA A0–A5;
++   - the local judge;
++   - the edit loop (trials 1–5);
++   - layered panels (Phases 0–3);
++   - layered production (pick rules v1→v3);
++   - Stage 4 hookup;
++   - the first real episode ("Context": r1 rejected, r2 latest results).
++5. **Last results.**
++   - Context r2: TA 29 / FA 0 / FR 1 / TR 2; 0 px overlap; tails on speakers; pending Anuj's pick-sheet sign-off.
++   - Hookup and pick-validation numbers.
++6. **Lessons**, including the process ones:
++   - measure the tool's own logs;
++   - check model/config matches;
++   - labels before picks;
++   - Codex review of plans, diffs and claims;
++   - caption truth over data volume;
++   - prompt format;
++   - template constraints catching script problems.
++7. **Costs and time.** OpenRouter $4.12 of $5; run times; training time.
++8. **How to reproduce.** Setup, model downloads (gated FLUX 3: the auth lessons), the three entry points (`make_panel.py`, `make_layered.py` → `export_episode.py`, `iterate.py`), and telemetry (`run.py` + Trackio). Also what is not in the repo: images, datasets and LoRAs are private on HF; how to substitute your own characters (refs, captions, triggers).
++9. **Code map**, with file references.
++10. **Open items and known gaps.**
++
++## Needs Anuj (not done without his OK)
++- `git gc --prune=now` to drop the 7.1 GiB of unreachable loose objects. Reachable history is unaffected, but it permanently deletes those objects.
++- Publishing: the repo has no remote. Making the code public, so "anyone" can follow the references, would need:
++  - his OK and a target (GitHub, public or private);
++  - a privacy pass first: private HF ids, quoted decisions, the ledger, `data/refs` crops, the journal's account details.
++  - Until then, the guide's code references are repo-relative paths.
++- The guide is also published as a private claude.ai page (artifact) that he can share if he chooses.
++
++## Codex review asked for
++Is the restructure safe and sufficient? Is the `paths.py` change behaviour-preserving, and is the verification enough? Is anything in the outline missing or misleading relative to the journal and findings? Should anything else be flagged before publishing?
+diff --git a/requirements.txt b/requirements.txt
+new file mode 100644
+index 0000000..13399a5
+--- /dev/null
++++ b/requirements.txt
+@@ -0,0 +1,20 @@
++# Apple Silicon (MLX) only. Tested on macOS 27, M5 Pro 24 GB, Python 3.13.16. Install into a venv outside the repo:
++#   python3.13 -m venv ~/.venvs/comic-workflow && ~/.venvs/comic-workflow/bin/pip install -r requirements.txt
++# The tested environment's pins for the third-party modules the code imports (mlx-vlm was added mid-project, for the
++# judge). A fresh install from this file has not been verified on a second machine.
++mflux==0.24.0          # FLUX.2 klein / FLUX 3 inference + LoRA training on MLX
++mlx==0.32.5
++mlx-vlm==0.8.4         # local judge (Qwen3-VL-8B 4-bit)
++torch==2.15.0          # DINOv2 / CLIP scoring (eval/score.py), CPU/MPS
++transformers==5.24.1
++torchvision==0.29.2    # in every recorded run environment; used by transformers image preprocessing
++numpy==2.5.5
++scipy==1.18.1
++scikit-image==0.26.0
++opencv-python==5.1.0.95
++pillow==13.0.0
++PyYAML==6.0.4
++psutil==7.2.2          # scripts/run.py system telemetry
++trackio==0.47.0        # live dashboard (trackio show)
++huggingface_hub==1.33.0
++requests==2.34.2       # optional: OpenRouter teacher generation (scripts/openrouter_gen.py)
+diff --git a/scripts/README.md b/scripts/README.md
+new file mode 100644
+index 0000000..63b1153
+--- /dev/null
++++ b/scripts/README.md
+@@ -0,0 +1,124 @@
++# scripts/
++
++Run everything with the venv interpreter from the repo root, through `scripts/run.py` for telemetry
++(`run.py --project P --name N -- <command>`). Machine paths live in `paths.py` (`DPVD_PYTHON`, `DPVD_COMIC_REPO`).
++Each script's docstring has its full usage and options; descriptions below are its first sentence. The guide is `docs/GUIDE.md`.
++
++## Telemetry
++
++| Script | Purpose |
++|---|---|
++| `run.py` | Telemetry wrapper: run any command (mflux generate/train, benchmarks) |
++| `train_loss.py` | mflux-train writes per-step loss only inside checkpoint zips (<step>_loss.json), not to stdout, so run.py cannot see it. |
++| `sync_downloads.py` | Parse runs/fetch.log into runs/downloads.jsonl and the Trackio project `dpvd-downloads` (one Trackio run per repo: MB received over Xet, disk MB, bandwidth, attempts, done/failed). |
++
++## Eval and scoring
++
++| Script | Purpose |
++|---|---|
++| `gen_batch.py` | Generate the held-out eval set (eval/prompts.yaml) |
++| `sheet_compare.py` | Side-by-side eval sheet: sheet_compare.py SEED OUT.png LABEL=RUN_GLOB [LABEL=RUN_GLOB ...] (one column per run). |
++| `build_gallery.py` | Static, offline HTML browser for everything the eval has produced: gallery/index.html. |
++| `assemble_page.py` | Draft 2x2 page from chosen panel images (no balloons/lettering; the real compositor adds those), plus a side-by-side with the published original. |
++
++## Data (Stage 2)
++
++| Script | Purpose |
++|---|---|
++| `extract_crops.py` | Cut character crops and two-shot panels from the published comics (Stage 2 decomposition). |
++| `cleanup_crops.py` | Text/bubble removal pass over data/crops (Stage 2). |
++| `make_prompts.py` | Turn data/coverage.yaml cells into a prompt pack for Nano Banana / Codex / local FLUX. |
++| `make_batch05.py` | Batch-05 OpenRouter pack (budget raised to $5 total by Anuj, 2026-12-13). |
++| `make_codex_pack.py` | Write the Codex batch-04 prompt pack: data/prompts/codex/batch-04.jsonl (job meta, read by intake_cells.py) |
++| `openrouter_gen.py` | Teacher-model data via the OpenRouter Images API (POST /api/v1/images), with a hard dollar cap. |
++| `intake_cells.py` | Cut teacher-model sheets into cells, clean them up, and queue every cell for human approval. |
++| `review_server.py` | Local click-through approval for teacher-model cells (data/incoming/cells/**). |
++| `vlm_audit.py` | Automatic anatomy/canon/prop check of training images with a vision LLM via OpenRouter chat completions. |
++| `build_data_A5.py` | Build train/data-A5 from data-A4 (approved Anuj, 2026-12-14). |
++
++## LoRA training (Stage 3)
++
++| Script | Purpose |
++|---|---|
++| `preview_guidance_probe.py` | Re-render training previews from the undistilled Base 4B + a LoRA at several CFG guidance values. |
++
++## Generation
++
++| Script | Purpose |
++|---|---|
++| `make_panel.py` | Production panel generator: text-free panel art for the existing compositor. |
++| `outpaint_panel.py` | Make balloon room in a finished panel: shrink it, anchor it away from the balloon area, and let the FLUX.2 klein 4B edit model continue the background into the empty paper. |
++| `tone_match.py` | Darken a panel's graphite tone toward the published art: a gamma curve on Lab lightness, with the paper range protected, gamma chosen per image to minimise eval/score.py's tone_dist against the reference crops (data/refs). |
++
++## Local judge
++
++| Script | Purpose |
++|---|---|
++| `judge.py` | Local judge: a small vision-language model on MLX (mlx-vlm) |
++| `judge_context.py` | Why did visible_change say yes inside the loop but no in isolation (same bytes)? Replays the loop's call sequence for the sleepy candidates and asks the compare after each prefix of it. |
++| `judge_repeat.py` | Is the judge repeatable? Same inputs, same question, N fresh calls (and once with a fresh model load). |
++| `judge_table.py` | Markdown table of the local-judge bake-off (data/judge/*.summary.json). |
++| `calibrate_canon_judge.py` | Calibrate the v3 canon questions (notes/plan-layered-pick-v3.md) |
++
++## Edit loop
++
++| Script | Purpose |
++|---|---|
++| `iterate.py` | Iterative panel refinement: each instruction becomes an action + a check; editor = FLUX.2 klein 4B + A5 LoRA (edit mode), checker = the local judge; layout ops on layered panels are exact layer moves (`--move-method auto`). |
++| `region_diff.py` | Outside-region change metrics for edit-loop candidates (plan-loop-fixes.md fix 1, Codex review 2026-12-14). |
++| `noop_metric.py` | In-region change metric for no-op edit detection (plan-loop-fixes-2.md issue 2, Codex review 2026-12-15). |
++| `edit_calibrate.py` | Offline calibration of the expression-edit check (plan-loop-fixes-2.md issue 2, Codex review 2026-12-15). |
++| `turn_calibrate.py` | Offline calibration of the turn check (plan-loop-fixes-2.md issue 3, Codex review 2026-12-15). |
++| `turn_other_calibrate.py` | other_change for turns on a context crop (character box + 0.15) |
++| `loop_metrics.py` | Instruction- and candidate-level metrics of a loop trial against visual labels. |
++| `loop_table.py` | Pass-rate table for loop trials: runs/<trial>/*/loop.jsonl -> markdown (per instruction and per action kind). |
++| `carry_labels.py` | Reuse visual labels for byte-identical candidate images (same seed + same code path -> same pixels). |
++| `seam_sheet.py` | Close-up contact sheet of the composite region (old ∪ new box) |
++
++## Layered panels
++
++| Script | Purpose |
++|---|---|
++| `layers.py` | Layered panels (notes/plan-layered-panels.md, Codex-reviewed 2026-12-15). |
++| `layers_phase1.py` | Layered panels Phase 1 (notes/plan-layered-panels.md + Codex revision): is a layered P3 as coherent as a generated one? |
++| `blind_steps.py` | Blind per-step label sheets for a move comparison (layered panels Phase 2, notes/plan-layered-panels.md). |
++| `check_layer_exact.py` | Exactness check for layer-move candidates (notes/plan-layered-panels.md): each candidate must equal the pure recomposite of its placed RGBA layers (loop.jsonl tone.placed) |
++| `rescore_removals.py` | Offline removal-aware re-score of Phase 3 character removals (notes/plan-layers-phase3.md "v2" item 3, Codex-reviewed). |
++| `run_layer_chain.py` | Validation driver for the loop's layer route (notes/plan-layers-loop-route.md, Codex-reviewed). |
++
++## Layered production
++
++| Script | Purpose |
++|---|---|
++| `make_layered.py` | Layered production panels (notes/plan-layered-production.md + Codex revision). |
++| `label_sheet_layers.py` | Neutral labelling sheet for make_layered.py runs: per panel, the target and the 4 green source images per character, no pick results (notes/plan-layered-pick-validation.md). |
++| `refit_pick.py` | Recompute the current pick rules (make_layered.pick_layer) |
++
++## Comic-repo bridge (Stage 4) and lettering
++
++| Script | Purpose |
++|---|---|
++| `export_episode.py` | Stage 4 bridge (notes/plan-stage4-hookup.md + Codex revision): layered panels -> a comic-repo episode's art/. |
++| `stage4_stale_review_test.py` | Stage 4 hookup, pass criterion 5 (plan Revision 4): with a pipeline contract, re-exporting an edited panel makes the artwork review stale. |
++| `letter_page.py` | Letter a 2x2 page of 3:2 panels: in-art text (screens, whiteboards), stacked speech balloons and caption cards, footer. |
++
++## Shared
++
++| Script | Purpose |
++|---|---|
++| `paths.py` | Machine-specific locations, in one place. |
++
++## Data publishing
++
++| Script | Purpose |
++|---|---|
++| `stage_hf_eval.py` | Stage the private eval dataset (Anuj: "Full set, private") |
++
++## Shell scripts
++
++`fetch.sh` (model downloads with mflux's allow patterns, `mflux_patterns.json`) and `watch_results.sh` (results
++watcher) are tools. The `queue_*.sh` files are **run records**: the exact command sequences behind results in
++`notes/journal.md`, kept for reproducibility. They contain machine-specific absolute paths and are not meant to be
++run as-is on another machine; read them as recipes.
++
++`queue_9b_last.sh`, `queue_A1_1320_clip.sh`, `queue_batch05.sh`, `queue_expression_detail.sh`, `queue_judge_bakeoff.sh`, `queue_layered_screen.sh`, `queue_layered_test_v3_loops.sh`, `queue_layered_validate_loops.sh`, `queue_layers_phase1.sh`, `queue_layers_phase2.sh`, `queue_layers_phase3.sh`, `queue_layers_phase3_v2.sh`, `queue_layers_s2.sh`, `queue_layers_tone_guard.sh`, `queue_loop_trial2.sh`, `queue_loop_trial3.sh`, `queue_loop_trial4.sh`, `queue_loop_trial5.sh`, `queue_move_exp.sh`, `queue_probe_caption_style.sh`, `queue_shortprompt_A1_A2.sh`, `queue_stage1.sh`, `queue_stage1b.sh`, `queue_stage2.sh`, `queue_stage2b.sh`, `queue_stage3_A0.sh`, `queue_stage3_A0eval.sh`, `queue_stage3_A1.sh`, `queue_stage3_A2.sh`, `queue_stage3_A3.sh`, `queue_stage3_A4.sh`, `queue_stage3_A5.sh`, `queue_stage3_norefs.sh`, `queue_stage3_smoke.sh`, `queue_twoshots_flux3.sh`, `queue_val_2b.sh`
+diff --git a/scripts/export_episode.py b/scripts/export_episode.py
+index 9547b9b..9068291 100644
+--- a/scripts/export_episode.py
++++ b/scripts/export_episode.py
+@@ -32,9 +32,9 @@ from PIL import Image, ImageDraw
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+ sys.path.insert(0, str(ROOT / "scripts"))
+-COMIC = ROOT.parent / "dev-panda-and-vibe-dragon"
++from paths import COMIC_REPO as COMIC  # noqa: E402
+ STUDIO = COMIC / "framework/scripts/studio.mjs"
+-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
++from paths import PY  # noqa: E402
+ BBOX_TOP_MIN = 450
+ # production episodes, or this repo's test fixtures (the public repo stays untouched until Anuj's OK)
+ EPISODE_ROOTS = [COMIC / ".local/episodes", ROOT / "runs/stage4/episodes"]
+diff --git a/scripts/extract_crops.py b/scripts/extract_crops.py
+index fc45e55..91b1221 100644
+--- a/scripts/extract_crops.py
++++ b/scripts/extract_crops.py
+@@ -14,7 +14,8 @@ from pathlib import Path
+ from PIL import Image, ImageDraw
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+-C = Path.home() / "Projects/asadani/tools/dev-panda-and-vibe-dragon/comics"
++from paths import COMIC_REPO  # noqa: E402
++C = COMIC_REPO / "comics"
+ EP = {
+     "001": "2026/04/001-what-is-more-important", "002": "2026/04/002-fairness", "003": "2026/04/003-cheap-agents",
+     "004": "2026/05/004-tool-addiction", "005": "2026/05/005-the-em-dash", "006": "2026/05/006-the-calculator",
+diff --git a/scripts/fetch.sh b/scripts/fetch.sh
+index b4ffb6e..c308b86 100755
+--- a/scripts/fetch.sh
++++ b/scripts/fetch.sh
+@@ -13,7 +13,8 @@ XLOGS=~/.cache/huggingface/xet/logs
+ export HF_XET_RECONSTRUCTION_DOWNLOAD_BUFFER_SIZE=512mb HF_XET_RECONSTRUCTION_DOWNLOAD_BUFFER_LIMIT=1gb HF_XET_RECONSTRUCTION_MIN_PREFETCH_BUFFER=256mb
+ log() { echo "$(date '+%H:%M:%S') [fetch $REPO] $*" | tee -a runs/fetch.log; }
+ [[ -f $MARK ]] && { log "already fetched"; exit 0; }
+-PATS=(${(f)"$(~/.venvs/comic-workflow/bin/python -c "import json,sys; print('\n'.join(json.load(open('scripts/mflux_patterns.json'))[sys.argv[1]]))" $REPO)"})
++PATS=(${(f)"$(${DPVD_PYTHON:-$HOME/.venvs/comic-workflow/bin/python} -c "import json,sys; print('\n'.join(json.load(open('scripts/mflux_patterns.json'))[sys.argv[1]]))" $REPO)"})
++(( ${#PATS} > 0 )) || { log "no include patterns for $REPO (check DPVD_PYTHON and scripts/mflux_patterns.json); aborting"; exit 2; }
+ INC=(); for p in $PATS; do INC+=(--include "$p"); done
+ for attempt in $(seq 1 $MAX); do
+   log "attempt $attempt, patterns: ${PATS[*]}"
+diff --git a/scripts/letter_page.py b/scripts/letter_page.py
+index 1c22c20..c905229 100644
+--- a/scripts/letter_page.py
++++ b/scripts/letter_page.py
+@@ -35,7 +35,8 @@ import yaml
+ from PIL import Image, ImageDraw, ImageFilter, ImageFont
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+-FW = Path.home() / "Projects/asadani/tools/dev-panda-and-vibe-dragon/framework"
++from paths import COMIC_REPO  # noqa: E402
++FW = COMIC_REPO / "framework"
+ MONO = "/System/Library/Fonts/Menlo.ttc"
+ S = 2  # supersampling factor
+ JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "mlx-community/Qwen3-VL-4B-Instruct-4bit")
+diff --git a/scripts/make_layered.py b/scripts/make_layered.py
+index d30363e..d31b174 100644
+--- a/scripts/make_layered.py
++++ b/scripts/make_layered.py
+@@ -41,7 +41,7 @@ import yaml
+ from PIL import Image, ImageDraw
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
++from paths import PY  # noqa: E402
+ sys.path.insert(0, str(ROOT / "scripts"))
+ GREEN = ("Isolated alone on a flat solid bright green (#00ff00) chroma-key background, no floor, no wall, no scenery")
+ PLATE_TAIL = " No characters, no people, no animals. No text, no speech bubbles."
+diff --git a/scripts/paths.py b/scripts/paths.py
+new file mode 100644
+index 0000000..c7e57c6
+--- /dev/null
++++ b/scripts/paths.py
+@@ -0,0 +1,14 @@
++"""Machine-specific locations, in one place. Override with environment variables on another machine:
++  DPVD_PYTHON      interpreter used for subprocesses (default: the interpreter running this script, i.e. your venv)
++  DPVD_COMIC_REPO  the comic repo with framework/ and comics/ (default: a sibling folder dev-panda-and-vibe-dragon);
++                   relative values and ~ are resolved to an absolute path.
++Scripts import this as `from paths import ...`, so run them directly (`python scripts/<name>.py`), which puts
++scripts/ on sys.path; importing them as a package from the repo root is not supported.
++"""
++import os
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parent.parent
++PY = os.environ.get("DPVD_PYTHON", sys.executable)
++COMIC_REPO = Path(os.environ.get("DPVD_COMIC_REPO", ROOT.parent / "dev-panda-and-vibe-dragon")).expanduser().resolve()
+diff --git a/scripts/run.py b/scripts/run.py
+index 062d7d9..e6eb9e6 100644
+--- a/scripts/run.py
++++ b/scripts/run.py
+@@ -27,7 +27,7 @@ from pathlib import Path
+ import psutil
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+-COMIC_REPO = Path.home() / "Projects/asadani/tools/dev-panda-and-vibe-dragon"
++from paths import COMIC_REPO  # noqa: E402
+ IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+ GB = 1024**3
+ 
+diff --git a/scripts/run_layer_chain.py b/scripts/run_layer_chain.py
+index 8facae2..06dacd5 100644
+--- a/scripts/run_layer_chain.py
++++ b/scripts/run_layer_chain.py
+@@ -15,7 +15,7 @@ import sys
+ from pathlib import Path
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
++from paths import PY  # noqa: E402
+ 
+ 
+ def main():
+diff --git a/scripts/stage4_stale_review_test.py b/scripts/stage4_stale_review_test.py
+index 981ff8f..fe8660a 100644
+--- a/scripts/stage4_stale_review_test.py
++++ b/scripts/stage4_stale_review_test.py
+@@ -15,8 +15,8 @@ import sys
+ from pathlib import Path
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+-PIPE = ROOT.parent / "dev-panda-and-vibe-dragon/framework/scripts/pipeline.py"
+-PY = str(Path.home() / ".venvs/comic-workflow/bin/python")
++from paths import COMIC_REPO, PY  # noqa: E402
++PIPE = COMIC_REPO / "framework/scripts/pipeline.py"
+ STAGES = ["brief", "research", "story", "art_plan", "artwork"]
+ 
+ 
+diff --git a/scripts/watch_results.sh b/scripts/watch_results.sh
+index ccac7a4..121fd75 100755
+--- a/scripts/watch_results.sh
++++ b/scripts/watch_results.sh
+@@ -2,7 +2,7 @@
+ # CPU-only results keeper: every 2 min, score any finished eval run that has no scores yet,
+ # and re-sync download logs into Trackio. Safe to run alongside GPU jobs.
+ cd "${0:A:h}/.."
+-PY=~/.venvs/comic-workflow/bin/python
++PY=${DPVD_PYTHON:-$HOME/.venvs/comic-workflow/bin/python}
+ while true; do
+   for s in runs/2026*/summary.json(N); do
+     r=${s:h}
