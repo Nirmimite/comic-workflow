@@ -6,7 +6,7 @@ The plan targets a real failure mode: the experiment reports only **4/12 visuall
 
 1. **Is border flood-fill matting sound here? What breaks first?**
 
-   Not reliably. It depends on the character outline enclosing a region and on a usable distinction between paper and character. Graphite shading, hatching, and open strokes can let the fill leak into the figure; border-touching marks can also skew the border-median color estimate. A leak can remove background that belongs in the plate, while a too-tight matte can bite into light character details. White face against white wall is already a documented failure for the difference matte in [move-exp.md](notes/figures/move-exp.md); that is not the same algorithm, but it illustrates how little contrast the plan’s assumptions can tolerate.
+   Not reliably. It depends on the character outline enclosing a region and on a usable distinction between paper and character. Graphite shading, hatching, and open strokes can let the fill leak into the figure; border-touching marks can also skew the border-median color estimate. A leak can remove background that belongs in the plate, while a too-tight matte can bite into light character details. White face against white wall is already a documented failure for the difference matte in [move-exp.md](../notes/figures/move-exp.md); that is not the same algorithm, but it illustrates how little contrast the plan’s assumptions can tolerate.
 
    Treat flood-fill as a proposal and inspect mattes against contrasting backgrounds. Measure failures by character and by feature, including pale face, ears, pencil shading, and boundary-touching hatching. Don’t advance based only on a count of “clean” mattes without a second labeler or a defined, repeatable acceptance rubric.
 

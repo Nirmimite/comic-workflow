@@ -62,5 +62,5 @@ Not in git: generated images (`runs/`), training data, LoRA weights and the labe
 - Other generated images exist only on the original machine.
 - Git does track 10 reference crops, captions, manifests, scores and label files.
 
-This is not a drop-in tool for other characters: character names, triggers and canon checks are hard-coded
-(`docs/GUIDE.md` §8).
+To use it with your own two characters, write a cast (`casts/<name>/`: names, triggers, canon checks, refs, LoRA)
+and set `COMIC_CAST`; see `docs/GUIDE.md` §8.

@@ -1,0 +1,53 @@
+{
+  "brief": {
+    "status": "pass",
+    "checks": {
+      "intent": {"result": "pass", "evidence": "brief.json selects Context for developers using AI coding assistants. The story promise frames Panda as the excited junior and gives Dragon the question and closing reframe."},
+      "format": {"result": "pass", "evidence": "brief.json specifies four square panels in 2×2 Z order, an integrated-grid-v1 2048×2048 master with no header, a 390px preview, per-panel exports, and editable SVG lettering."},
+      "references": {"result": "pass", "evidence": "brief.json prioritizes 004 and 002 for graphite-and-ink style and identity, uses 003 and 006 for story shape, excludes the Calculator robe, and records the chosen two-shot staging."},
+      "footer": {"result": "pass", "evidence": "The brief's footer strings match studio.mjs's integrated defaults for episode.json's copyrightYear of 2026: “Dev Panda & Vibe Dragon | in the AI era” and “© 2026 Anuj Sadani”."},
+      "acceptance": {"result": "pass", "evidence": "brief.json records the approved lines, the 72px episode exception, the smaller Panda, both characters in every panel, clear speaker balloons, text-free art, 390px readability, Anuj's pick-sheet sign-off, and the local-only release boundary."}
+    },
+    "unresolved": [],
+    "limitations": []
+  },
+  "research": {
+    "status": "pass",
+    "checks": {
+      "sources": {"result": "pass", "evidence": "research.md identifies Liu et al. as background. The 2023 preprint reports weaker performance when relevant information occurs in the middle of long inputs on the tasks studied. [Lost in the Middle](https://arxiv.org/abs/2307.03172)"},
+      "claims": {"result": "pass", "evidence": "The research.md line table correctly treats p1 as a fictional event, p2 as a question, p3 as Panda's fictional boast, and p4 as an aphorism. The dialogue gives no product-specific benchmark."},
+      "uncertainty": {"result": "pass", "evidence": "research.md qualifies the background finding by model and task and allows for different results in newer models. Neither the setup nor the payoff depends on that finding."},
+      "fiction": {"result": "pass", "evidence": "research.md explicitly identifies the team's codebase, the model, and the office scene as invented."}
+    },
+    "unresolved": [],
+    "limitations": []
+  },
+  "story": {
+    "status": "pass",
+    "checks": {
+      "stakes": {"result": "pass", "evidence": "In story.md p1, Panda wants credit for a shortcut he believes gives the model full knowledge of the codebase. Dragon's p2 question puts that assumption under pressure."},
+      "causality": {"result": "pass", "evidence": "story.md moves from the upload claim to a question about understanding, then to Panda's defense based on reading speed, which gives Dragon a specific premise to challenge in p4."},
+      "reversal": {"result": "pass", "evidence": "In story.md, Panda presents fast reading as proof in p3. Dragon's p4 line removes the premise that makes speed persuasive."},
+      "payoff": {"result": "pass", "evidence": "The docs line in story.md applies the same distinction to both developers, and Panda's planned sheepish smile shows him recognizing it."},
+      "voices": {"result": "pass", "evidence": "Panda boasts in two exclamations, while Dragon asks one calm question and ends with a dry observation. The speakers and exact dialogue in episode.json match the archived r2 episode across all four panels."},
+      "visual_action": {"result": "pass", "evidence": "story.md gives Panda a progression from leaning forward in the office chair to lounging in the bean bag and then smiling sheepishly. Dragon's mug, raised brow, and crossed arms give him distinct reactions as the exchange progresses."}
+    },
+    "unresolved": [],
+    "limitations": []
+  },
+  "art_plan": {
+    "status": "pass",
+    "checks": {
+      "composition": {"result": "pass", "evidence": "art_plan.md and layered-spec.yaml place Panda left facing right and Dragon right facing left, with both figures below the balloon area and Dragon reading larger after Panda's scale reduction. episode.json supplies the final p1 and p3 anchors, (0.286, 0.592) and (0.203, 0.615), matching their provenance anchor_hint values. The p1–p4 speaker tip distances are 0.0097, 0.0135, 0.0101, and 0.0129 panel widths, all within the exporter’s 0.03 threshold. All four provenance files report zero balloon and tail overlap for both figures."},
+      "identity": {"result": "pass", "evidence": "layered-spec.yaml gives both characters identity crops in each panel and calls for Panda's spectacles and hoodie and Dragon's wingless, unclothed silhouette. art_plan.md retains Dragon's horns, whiskers, scales, adult proportions, and bare face through the scale revision."},
+      "expressions": {"result": "pass", "evidence": "The layer prompts specify a beaming Panda in p1, a questioning Dragon in p2, a smug Panda and raised-brow Dragon in p3, and a sheepish Panda and dry, kind Dragon in p4. art_plan.md carries the subtler acting into pick-sheet review."},
+      "lettering": {"result": "pass", "evidence": "studio.mjs validate returned zero errors with assets enabled. The 72px font is within the integer 64–85 range, all anchors meet the bounds, and balloon bottoms are 0.375, 0.195, 0.285, and 0.375, within 0.43. Running the renderer's Comic Neue wrap at widths 668, 668, 668, and 706.4px reproduced every archived 85px line break. For the resulting 3/1/2/3 lines, required line heights are 254.88/84.96/169.92/254.88px against available 279.20/106.40/192.80/279.20px. The font scales to 13.71px at 390px."},
+      "reference_match": {"result": "pass", "evidence": "art_plan.md assigns graphite and warm paper to 004/002. layered-spec.yaml uses per-layer identity crops, excludes the pointing crop for p4, places Panda's layer above Dragon's in compositing order, and specifies blank laptops, a plain mug in p1–p3, and crossed arms with no mug in p4. The window and floor plates in row one and rug and floor plates in row two support the planned office continuity."}
+    },
+    "unresolved": [],
+    "limitations": [
+      "The ARTWORK gate still requires Anuj's sign-off on all four pick sheets and evidence addressing the p4 “dragon human-like hands” flag. The nine candidate Dragon files had identical hashes and the same placement. p4.provenance.json records the round-one export under needs_review.",
+      "Legibility and balloon appearance at actual 390px display size remain to be inspected at the COMPOSITION gate."
+    ]
+  }
+}

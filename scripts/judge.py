@@ -23,18 +23,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cast import CAST  # noqa: E402
 from vlm_audit import SCHEMA, SYSTEM, flags_of  # noqa: E402
 
 DEFAULT = "mlx-community/Qwen3-VL-4B-Instruct-4bit"  # CLI default only (cheap ad-hoc questions)
 # The model the edit loop uses. Calibrations must use this (2026-12-15: they silently used the 4B DEFAULT).
 LOOP_JUDGE = "mlx-community/Qwen3-VL-8B-Instruct-4bit"
-ANATOMY = ("characters", "extra character", "panda ears", "panda eye patches", "spectacles", "no hoodie", "panda no arms",
-           "dragon no arms", "panda head deformed", "dragon head deformed", "dragon tails", "dragon human-like hands",
-           "dragon wings", "dragon clothing", "hybrid", "extra/missing limbs", "limb on wrong", "duplicated prop",
-           "missing hand", "laptop with")
-LOCATE = ("Find the cartoon characters in this image: Dev Panda (a giant panda in a hoodie and spectacles) and Vibe "
-          "Dragon (an Eastern dragon with horns). For each character present, give its whole-body box and its head box. "
-          'Answer ONLY with JSON: [{"label": "panda" or "dragon", "bbox_2d": [x1, y1, x2, y2], "head_2d": [x1, y1, x2, y2]}]')
+ANATOMY = CAST.anatomy_flags("judge")  # flag prefixes that count as anatomy/canon failures (casts/<cast>/cast.yaml)
+LOCATE = CAST.locate_prompt()
 
 
 def parse_json(txt: str):
@@ -99,7 +95,7 @@ class Judge:
         out = []
         for it in items:
             lab = str(it.get("label", "")).lower()
-            lab = "panda" if "panda" in lab else "dragon" if "dragon" in lab else lab
+            lab = CAST.label_of(lab)
             norm = lambda b: [round(b[0] / sx, 4), round(b[1] / sy, 4), round(b[2] / sx, 4), round(b[3] / sy, 4)] if b and len(b) == 4 else None  # noqa: E731
             out.append({"label": lab, "box": norm(it.get("bbox_2d")), "head": norm(it.get("head_2d"))})
         return {"chars": out, **st}
@@ -199,8 +195,8 @@ def calibrate(model: str, n: int):
             res = J.locate(ROOT / d["file"])
             ch = {c["label"]: c for c in res.get("chars", []) if c.get("box")}
             ok = None
-            if "panda" in ch and "dragon" in ch:
-                cx = {k: (v["box"][0] + v["box"][2]) / 2 for k, v in ch.items() if k in ("panda", "dragon")}
+            if all(c in ch for c in CAST.ids):
+                cx = {k: (v["box"][0] + v["box"][2]) / 2 for k, v in ch.items() if k in CAST.ids}
                 ok = min(cx, key=cx.get) == d["left"]
             loc.append({"file": d["file"], "left": d["left"], "ok": ok, **res})
             f.write(json.dumps({"locate": True, **loc[-1]}) + "\n")
@@ -227,6 +223,7 @@ def summarize(rows, loc):
         "n": len(rows), "parse_ok": round(len(good) / max(len(rows), 1), 3),
         "s_per_image_med": stt.median([r["s"] for r in rows]) if rows else None,
         "peak_gb": max([r.get("peak_gb", 0) for r in rows] + [0]),
+        # bake-off only: field-by-field agreement with the Dev Panda & Vibe Dragon cloud audit schema
         "agree_with_cloud": {
             "n_panda": agree(lambda a: a.get("n_panda")), "n_dragon": agree(lambda a: a.get("n_dragon")),
             "eye_patches": agree(lambda a: sub(a, "panda", "eye_patches")),

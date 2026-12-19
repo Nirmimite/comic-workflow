@@ -162,6 +162,70 @@ def clearance(man, W, H, panel):
     return out, bool(masks)
 
 
+
+def green_record(layer_png) -> Path:
+    """The generation record (.json) of a green-key layer: <dir>/green/mattes/<stem>__layer[__mirror].png ->
+    <dir>/green/<stem>.json."""
+    g = Path(layer_png)
+    stem = g.name.split("__layer")[0]
+    return g.parent.parent / f"{stem}.json"
+
+
+def manifest_chain(mp: Path):
+    """[mp, its parent, ...]: loop candidates record the manifest they were made from in `parent`."""
+    chain, seen = [], set()
+    while mp and str(mp) not in seen:
+        seen.add(str(mp))
+        mp = ROOT / mp if not Path(mp).is_absolute() else Path(mp)
+        if not mp.is_file():
+            break
+        chain.append((mp, json.loads(mp.read_text())))
+        mp = chain[-1][1].get("parent")
+    return chain
+
+
+def generation(pd: Path, pid: str, p: dict, man, mp):
+    """Models and LoRA of the pixels actually in the composite, read from their own generation records:
+    flat -> the target image; layered -> each layer's original green-key image (followed through the manifest's
+    parent chain, mirrored layers included) + the plate, plus every edit-loop step that REPLACED a layer's source (an
+    expression edit made by a generator). Placement-only loop steps (move, resize, remove) use no generator and add
+    nothing. The target of a layered panel only guides placement."""
+    def rec(j):
+        j = ROOT / j if not Path(j).is_absolute() else Path(j)
+        if not j.is_file():
+            return {"record": rel(j), "missing": True}
+        m = json.loads(j.read_text())
+        return {"record": rel(j), "model": m.get("model"), "q": m.get("q"), "lora": m.get("lora")}
+    out = {"target": rec(pd / "target" / f"{pid}__s{p['target_seed']}.json")}
+    if man is None:
+        out["in_composite"] = ["target"]
+    else:
+        chain = manifest_chain(mp)
+        out["in_composite"] = ["plate"]
+        out["plate"] = {"image": man.get("plate"), "model": Path(man.get("plate", "")).stem.split("__")[0].removeprefix("plate-")}
+        for L in man["layers"]:
+            edits = []
+            for (m_path, m), (_, parent) in zip(chain, chain[1:]):
+                src = {x["id"]: x["layer"] for x in m["layers"]}.get(L["id"])
+                psrc = {x["id"]: x["layer"] for x in parent["layers"]}.get(L["id"])
+                if src != psrc:  # this loop step replaced the layer's pixels with a generated edit
+                    loop = m_path.parent / "loop.jsonl"
+                    start = next((json.loads(x) for x in open(loop) if '"event": "start"' in x), {}) if loop.is_file() else {}
+                    edits.append({"record": rel(loop), "lora": start.get("lora", "not recorded (loop run before 2026-12-19)")})
+            original = next((x["layer"] for x in chain[-1][1]["layers"] if x["id"] == L["id"]), L["layer"]) if chain else L["layer"]
+            out[f"layer_{L['id']}"] = {**rec(green_record(original)), "edits": edits}
+            out["in_composite"].append(f"layer_{L['id']}")
+    used = []
+    for k in out["in_composite"]:
+        v = out[k]
+        used += [v.get("lora")] + [e["lora"] for e in v.get("edits", [])]
+    loras = sorted({str(x) for x in used if x and not str(x).startswith("not recorded")})
+    out["lora"] = loras[0] if len(loras) == 1 else (loras or None)
+    if any(str(x).startswith("not recorded") for x in used):
+        out["lora_note"] = "an edit loop that replaced a layer did not record its LoRA (run before 2026-12-19)"
+    return out
+
+
 def export_panel(p, d, ep, ep_dir, use=None, flat=False):
     pid = p["id"]
     pd = d / pid
@@ -185,9 +249,7 @@ def export_panel(p, d, ep, ep_dir, use=None, flat=False):
     rec = {"panel": pid, "route": "flat" if flat else "layered", "composite": rel(comp),
            "composite_sha256": sha(comp), "size": [W, H], "spec_panel": p, "spec_sha256": SPEC_SHA,
            "seeds": {"target": p["target_seed"], "control": p["control_seed"], "layers": LAYER_SEEDS},
-           "models": {"target": "flux3 q8 + refs + bbox" if len(p["chars"]) > 1 else "flux2-4b q8 + A5 LoRA + refs",
-                      "layers": "flux2-4b q8 + A5 LoRA + refs (green key)", "plates": "flux3 q8",
-                      "lora": "train/loras/A5-step0001320.safetensors"},
+           "models": generation(pd, pid, p, man, mp),
            "comic_workflow_git": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
                                                 text=True).stdout.strip(),
            "bridge_sha256": sha(__file__), "make_layered_sha256": sha(ROOT / "scripts/make_layered.py")}

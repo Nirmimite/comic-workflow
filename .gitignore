@@ -5,7 +5,7 @@ runs/*/
 !runs/index.jsonl
 *.safetensors
 .DS_Store
-# keep the repo code + notes only; images/datasets/models live in private HF repos
+# keep the repo code + notes only; images, datasets and weights are not committed (see README: Hugging Face)
 data/crops/
 data/crops_clean/
 data/refs/facing/
@@ -22,3 +22,10 @@ __pycache__/
 train/data-*/
 train/out-*/
 data/*.jsonl.bak
+# never commit credentials or spend ledgers
+.env
+.env.*
+*.pem
+*.key
+secrets/
+**/ledger.jsonl

@@ -1,0 +1,145 @@
+{
+  "model": "flux2-klein-base-4b",
+  "data": "train/data-A6",
+  "seed": 42,
+  "steps": 28,
+  "guidance": 3.5,
+  "quantize": 8,
+  "low_ram": true,
+  "gradient_checkpointing": true,
+  "max_resolution": 512,
+  "training_loop": {
+    "num_epochs": 4,
+    "batch_size": 1,
+    "timestep_low": 0,
+    "timestep_high": 20
+  },
+  "optimizer": {
+    "name": "AdamW",
+    "learning_rate": 0.0001
+  },
+  "checkpoint": {
+    "output_path": "train/out-A6",
+    "save_frequency": 220
+  },
+  "monitoring": {
+    "plot_frequency": 50,
+    "generate_image_frequency": 220
+  },
+  "lora_layers": {
+    "targets": [
+      {
+        "module_path": "transformer_blocks.{block}.attn.to_q",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.attn.to_k",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.attn.to_v",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.attn.to_out",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.attn.add_q_proj",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.attn.add_k_proj",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.attn.add_v_proj",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.attn.to_add_out",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.ff.linear_in",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.ff.linear_out",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.ff_context.linear_in",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "transformer_blocks.{block}.ff_context.linear_out",
+        "blocks": {
+          "start": 0,
+          "end": 5
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "single_transformer_blocks.{block}.attn.to_qkv_mlp_proj",
+        "blocks": {
+          "start": 0,
+          "end": 20
+        },
+        "rank": 16
+      },
+      {
+        "module_path": "single_transformer_blocks.{block}.attn.to_out",
+        "blocks": {
+          "start": 0,
+          "end": 20
+        },
+        "rank": 16
+      }
+    ]
+  }
+}

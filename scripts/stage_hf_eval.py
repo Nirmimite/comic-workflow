@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""Stage the private eval dataset (Anuj: "Full set, private") into runs/hf-eval-staging/ (git-ignored), keeping repo-
+"""Stage the private eval dataset (Anuj: "Full set, private") into a fresh runs/hf-eval-staging-<time>-<random>/ (git-ignored), keeping repo-
 relative paths so every label's image path resolves inside the dataset.
 
   stage_hf_eval.py            # copy + MANIFEST.jsonl (path, bytes, sha256, why) + size summary
-  stage_hf_eval.py --upload   # then create the PRIVATE dataset repo <personal>/dpvd-eval and upload the folder
+  stage_hf_eval.py --upload   # then create the PRIVATE dataset repo nirmimite/dpvd-eval and upload the folder
 
 Contents: label files (notes/figures/*.jsonl; claude-visual vs Anuj's verbatim calls), every image a label points to,
 the loop.jsonl of each labelled run (judge verdicts, prompts) and its start image, blind sheets + blind keys, layer
@@ -15,11 +15,13 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "runs/hf-eval-staging"
-REPO = "<personal>/dpvd-eval"
+OUT = None  # a fresh, atomically created folder per invocation (main); never reused (Codex 2026-12-19)
+REPO = "nirmimite/dpvd-eval"
 
 
 def rel(p):
@@ -129,17 +131,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--upload", action="store_true")
     a = ap.parse_args()
+    global OUT
+    (ROOT / "runs").mkdir(exist_ok=True)  # git-ignored; absent on a clean checkout
+    OUT = Path(tempfile.mkdtemp(prefix=f"hf-eval-staging-{time.strftime('%Y%m%d-%H%M%S')}-", dir=ROOT / "runs"))
     want = collect()
     rows = []
     for p, why in sorted(want.items()):
         src, dst = ROOT / p, OUT / p
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if not dst.exists() or dst.stat().st_size != src.stat().st_size:
-            shutil.copy2(src, dst)
-        rows.append({"path": p, "bytes": src.stat().st_size, "sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
-                     "why": why})
+        shutil.copy2(src, dst)
+        h = hashlib.sha256(src.read_bytes()).hexdigest()
+        if hashlib.sha256(dst.read_bytes()).hexdigest() != h:  # check the staged bytes, not only the source
+            raise SystemExit(f"staged copy differs from source: {p}")
+        rows.append({"path": p, "bytes": src.stat().st_size, "sha256": h, "why": why})
     (OUT / "MANIFEST.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     (OUT / "README.md").write_text(README)
+    staged = {str(f.relative_to(OUT)) for f in OUT.rglob("*") if f.is_file()}
+    expected = {r["path"] for r in rows} | {"README.md", "MANIFEST.jsonl"}
+    if staged != expected:  # exact inventory: nothing extra, nothing missing
+        raise SystemExit(f"staging inventory mismatch: extra {sorted(staged - expected)[:5]}, missing {sorted(expected - staged)[:5]}")
     by = {}
     for r in rows:
         k = r["why"].split(" (")[0]

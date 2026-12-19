@@ -2,7 +2,7 @@
 
 ### FIX FIRST
 
-- In [queue_layers_s2.sh](scripts/queue_layers_s2.sh:9), the `sheet` command’s exit status is ignored. If sheet generation fails, the script still exits successfully. Propagate that failure so the phase cannot be reported as complete without its review sheet.
+- In [queue_layers_s2.sh](../scripts/queue_layers_s2.sh#L9), the `sheet` command’s exit status is ignored. If sheet generation fails, the script still exits successfully. Propagate that failure so the phase cannot be reported as complete without its review sheet.
 - Treat the configured seed 1 target as provisional until the pre-registered rule is verified against all four seeds. The target contact sheet shows seed 1 has the intended opposing layout and no character overlap, but the YAML hardcodes seed 1 and the supplied `.locate.json` covers only that seed. I can’t verify the “lowest seed passing canon” part from the listed evidence.
 
 ### NOTES

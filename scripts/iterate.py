@@ -33,18 +33,17 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "eval"))
-LORA = ROOT / "train/loras/A5-step0001320.safetensors"
-POSE_REFS = {("panda", "left"): "panda-002-r2-listening-profile", ("panda", "right"): "panda-002-r2-listening-profile",
-             ("dragon", "left"): "dragon-004-p2-sipping-profile", ("dragon", "right"): "dragon-004-p2-sipping-profile"}
-NAME = {"panda": "Dev Panda (the panda)", "dragon": "Vibe Dragon (the dragon)"}
-ANATOMY = ("characters", "extra character", "panda ears", "panda eye patches", "spectacles", "no hoodie",
-           "dragon tails", "dragon human-like hands", "dragon wings", "dragon clothing", "hybrid", "extra/missing limbs",
-           "limb on wrong", "missing hand")
+from cast import CAST, rel as cast_rel  # noqa: E402
+
+LORA = CAST.lora  # the cast's single-character LoRA (casts/<cast>/cast.yaml)
+POSE_REFS = CAST.pose_refs
+NAME = {c: CAST.loop_name(c) for c in CAST.ids}
+ANATOMY = CAST.anatomy_flags("loop")
 
 
 def parse(instr: str, chars: list[str]) -> dict:
     t = instr.lower()
-    who = next((c for c in ("panda", "dragon") if c in t), chars[0] if len(chars) == 1 else None)
+    who = next(iter(CAST.mentioned(t)), chars[0] if len(chars) == 1 else None)
     side = "left" if re.search(r"\bleft\b", t) else "right" if re.search(r"\bright\b", t) else None
     if who and re.search(r"\b(smaller|shrink|less big)\b", t):
         return {"kind": "scale", "who": who, "factor": 0.85 if "little" in t or "bit" in t else 0.75}
@@ -77,7 +76,7 @@ class Tools:
             self.gen = None
             gc.collect()
             (getattr(mx, "clear_cache", None) or mx.metal.clear_cache)()
-            self.gen = load("flux2-4b", 8, str(LORA)) if kind == "edit4b" else load("flux3", 8, None)
+            self.gen = load("flux2-4b", 8, str(LORA) if LORA else None) if kind == "edit4b" else load("flux3", 8, None)
             self.gen_kind = kind
         return self.gen
 
@@ -141,9 +140,7 @@ class Tools:
 
     def redraw(self, src: Path, chars, boxes: dict, who: str, side: str, seed: int, out: Path, rnd: int):
         """FLUX 3 re-draw: same layout (judge boxes -> FLUX 3 bbox), scene from the judge, target character turned."""
-        import yaml
         from gen_batch import build_prompt
-        cov = yaml.safe_load((ROOT / "data/coverage.yaml").read_text())
         if not hasattr(self, "scene"):
             self.scene = {}
         if str(src) not in self.scene:
@@ -163,9 +160,9 @@ class Tools:
                 bbox.append({"id": c, "bbox": [int(b[1] * 1000), int(b[0] * 1000), int(b[3] * 1000), int(b[2] * 1000)],
                              "desc": d})
         sc = {"char": "duo" if len(chars) > 1 else chars[0], "text": f"{scene} {turn}", "bbox": bbox}
-        prompt = build_prompt(sc, cov["canon"], use_bbox=len(chars) > 1)
-        refs = [self.facing_ref(who, side)] + [str(ROOT / "data/refs" / f"{x}.png") for c in chars if c != who
-                                               for x in cov["refs"][c][:1]]
+        prompt = build_prompt(sc, CAST.canon, use_bbox=len(chars) > 1)
+        refs = [self.facing_ref(who, side)] + [str(CAST.refs_dir / f"{x}.png") for c in chars if c != who
+                                               for x in CAST.refs[c][:1]]
         img = Image.open(src)
         t = time.time()
         r = self.generator("flux3").generate_image(seed=seed, prompt=prompt, image_paths=refs, width=img.width,
@@ -531,8 +528,8 @@ class Tools:
 
     def facing_ref(self, who: str, side: str) -> str:
         """Profile reference crop for `who`, mirrored when needed so it faces `side` (direction asked to the judge)."""
-        src = ROOT / "data/refs" / f"{POSE_REFS[(who, side)]}.png"
-        dst = ROOT / "data/refs/facing" / f"{src.stem}__{side}.png"
+        src = CAST.refs_dir / f"{POSE_REFS[(who, side)]}.png"
+        dst = CAST.refs_dir / "facing" / f"{src.stem}__{side}.png"
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             r = self.judge.yesno(src, f"Is the character facing toward the {side} side of the image?")
@@ -559,7 +556,7 @@ class Tools:
             objs = [str(o).lower() for o in _j.loads(txt) if isinstance(o, str)]
         except Exception:
             objs = []
-        skip = ("panda", "dragon", "glasses", "spectacles", "hoodie", "thumbs", "hand", "paw", "claw", "horn", "scale")
+        skip = CAST.character_words  # parts of the characters themselves, never scene props
         objs = [o for o in dict.fromkeys(objs) if not any(k in o for k in skip)][:8]
         # the list itself can hallucinate (8B listed a "window" in a panel with none): keep only objects confirmed on
         # a crop of their own box (Codex review: evidence from a crop that contains the object). Boxes kept for
@@ -633,7 +630,7 @@ class Tools:
 
     def flags(self, img: Path, chars):
         char = "duo" if len(chars) > 1 else chars[0]
-        cap = ", ".join({"panda": "dvpnda panda", "dragon": "vbdrgn wingless dragon"}[c] for c in chars)
+        cap = ", ".join(CAST.trigger(c) for c in chars)
         res = self.judge.checklist(img, cap, char)
         return [f for f in res.get("flags", []) if f.startswith(ANATOMY)], res.get("s")
 
@@ -995,7 +992,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", required=True)
     ap.add_argument("--instruct", action="append", required=True)
-    ap.add_argument("--chars", action="append", required=True, choices=["panda", "dragon"])
+    ap.add_argument("--chars", action="append", required=True, choices=CAST.ids)
     ap.add_argument("--candidates", type=int, default=3)
     ap.add_argument("--rounds", type=int, default=3)
     from judge import LOOP_JUDGE
@@ -1039,6 +1036,7 @@ def main():
     base_objs = T.inventory(cur)
     print(f"[loop] start objects: {base_objs}", flush=True)
     log.write(json.dumps({"event": "start", "image": str(cur), "judge": a.judge, "move_method": a.move_method,
+                          "cast": CAST.dir.name, "lora": cast_rel(LORA),
                           "layers": a.layers, "layer_harmonize": a.layer_harmonize, "flags": base_flags, "identity": base_id,
                           "boxes": {k: v["box"] for k, v in start_boxes.items()}}) + "\n")
     n = 0

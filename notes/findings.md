@@ -52,7 +52,7 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
   the causal credit to recaptioning is not established (journal 2026-12-19). Still failing: pure profile
   (comes out 3/4), text-only Panda loses spectacles, `</>` hoodie logo with refs, wings on "dragon leans over".
 - Runs B (separate LoRAs) and C (MOSS, cloud) were not run: FLUX 3 + bboxes solved two-shot placement instead.
-- LoRAs A0–A5 + configs: private HF repo `<personal>/dpvd-lora`.
+- LoRAs A0–A5 + configs: private HF repo `nirmimite/dpvd-lora`.
 
 ## Production: 007 "LGTM" redo (journal 2026-12-14)
 - `scripts/make_panel.py`: singles → 4B + A5 + 2 refs; two-shots → FLUX 3 + refs + bbox. Outpaint for balloon room;

@@ -41,7 +41,8 @@ def refs(target: Path = P3, prefix: str = "p3"):
     for c in boxes_of(target)["chars"]:
         b, m = c["box"], 0.02
         box = (int(max(0, b[0] - m) * W), int(max(0, b[1] - m) * H), int(min(1, b[2] + m) * W), int(min(1, b[3] + m) * H))
-        out = ROOT / "data/refs" / f"{prefix}-{c['label']}.png"
+        from cast import CAST
+        out = CAST.refs_dir / f"{prefix}-{c['label']}.png"
         im.crop(box).save(out)
         print(f"[layers] ref {out} box={box}")
 

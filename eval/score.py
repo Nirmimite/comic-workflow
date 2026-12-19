@@ -31,6 +31,10 @@ import yaml
 from PIL import Image
 from skimage.color import rgb2lab
 
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from cast import CAST  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_ID = "facebook/dinov2-small"
 CLIP_ID = "openai/clip-vit-large-patch14"
@@ -79,8 +83,7 @@ def chroma(im: Image.Image) -> float:
 
 @lru_cache(maxsize=1)
 def references():
-    cov = yaml.safe_load((ROOT / "data/coverage.yaml").read_text())
-    refs = {c: [Image.open(ROOT / "data/refs" / f"{n}.png") for n in cov["refs"][c]] for c in ("panda", "dragon")}
+    refs = {c: [Image.open(CAST.refs_dir / f"{n}.png") for n in CAST.refs[c]] for c in CAST.ids}
     emb = {c: np.stack([embed(i) for i in ims]) for c, ims in refs.items()}
     tone = np.mean([tone_hist(i) for ims in refs.values() for i in ims], axis=0)
     chrom = float(np.mean([chroma(i) for ims in refs.values() for i in ims]))
@@ -89,7 +92,7 @@ def references():
 
 def id_scores(im: Image.Image, char: str) -> dict:
     emb, _, _ = references()
-    other = "dragon" if char == "panda" else "panda"
+    other = CAST.other(char)
     v = embed(im)
     own, oth = float((emb[char] @ v).mean()), float((emb[other] @ v).mean())
     return {"id_own": round(own, 4), "id_other": round(oth, 4), "id_margin": round(own - oth, 4)}
@@ -114,7 +117,7 @@ def score_image(png: Path, scen: dict) -> dict:
         for b in scen.get("bbox", []):
             s = id_scores(crop_box(im, b["bbox"]), b["id"])
             row.update({f"{b['id']}_{k}": v for k, v in s.items()})
-        row["placement_ok"] = int(row.get("panda_id_margin", -1) > 0 and row.get("dragon_id_margin", -1) > 0)
+        row["placement_ok"] = int(all(row.get(f"{c}_id_margin", -1) > 0 for c in CAST.ids))
     else:
         row.update(id_scores(im, meta["char"]))
     return row
@@ -131,8 +134,7 @@ def summarize(rows: list[dict]) -> dict:
         "single_id_margin_med": med("id_margin", single),
         "single_margin_pos_rate": round(sum(r["id_margin"] > 0 for r in single) / len(single), 3) if single else None,
         "duo_placement_ok_rate": round(sum(r["placement_ok"] for r in duo) / len(duo), 3) if duo else None,
-        "duo_panda_margin_med": med("panda_id_margin", duo),
-        "duo_dragon_margin_med": med("dragon_id_margin", duo),
+        **{f"duo_{c}_margin_med": med(f"{c}_id_margin", duo) for c in CAST.ids},
         "tone_dist_med": med("tone_dist", rows), "chroma_med": med("chroma", rows),
         "clip_score_med": med("clip_score", rows),
         "image_s_med": med("image_s", rows), "mlx_peak_gb_max": max((r["mlx_peak_gb"] or 0) for r in rows),
@@ -141,12 +143,25 @@ def summarize(rows: list[dict]) -> dict:
 
 def score_run(run: Path, scen_by_id: dict, log_trackio: bool):
     out = run / "out"
-    pngs = sorted(p for p in out.glob("*.png") if p.with_suffix(".json").exists()
-                  and json.loads(p.with_suffix(".json").read_text()).get("scenario") in scen_by_id)
-    if not pngs:
+    # each image is scored against the scenario file it was generated from: its sidecar's eval_file (gen_batch --eval)
+    # or the cast default (Codex 2026-12-19: resolve per image, never one override for the whole run)
+    files = {None: scen_by_id}
+
+    def scenario_of(p):
+        j = p.with_suffix(".json")
+        if not j.exists():
+            return None
+        m = json.loads(j.read_text())
+        f = m.get("eval_file")
+        if f not in files:
+            files[f] = {s["id"]: s for s in yaml.safe_load(Path(f).read_text())["scenarios"]}
+        return files[f].get(m.get("scenario"))
+
+    pairs = [(p, s) for p in sorted(out.glob("*.png")) if (s := scenario_of(p))]
+    if not pairs:
         print(f"skip {run.name}: no scored outputs")
-        return
-    rows = [score_image(p, scen_by_id[json.loads(p.with_suffix('.json').read_text())["scenario"]]) for p in pngs]
+        return False
+    rows = [score_image(p, s) for p, s in pairs]
     (run / "scores.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     summ = {"run_id": run.name, **summarize(rows)}
     (run / "scores_summary.json").write_text(json.dumps(summ, indent=2))
@@ -173,9 +188,10 @@ def main():
     runs = [Path(r) for r in a.runs] or []
     if a.all:
         runs = sorted(p.parent for p in (ROOT / "runs").glob("*/out") if (p.parent / "summary.json").exists())
-    scen_by_id = {s["id"]: s for s in yaml.safe_load((ROOT / "eval/prompts.yaml").read_text())["scenarios"]}
-    for r in runs:
-        score_run(r if r.is_absolute() else ROOT / r, scen_by_id, not a.no_trackio)
+    scen_by_id = {s["id"]: s for s in yaml.safe_load(CAST.eval_prompts.read_text())["scenarios"]}
+    empty = [r for r in runs if score_run(r if r.is_absolute() else ROOT / r, scen_by_id, not a.no_trackio) is False]
+    if empty and not a.all:  # a named run with nothing to score is an error, not a silent skip (Codex 2026-12-19)
+        raise SystemExit(f"no scored outputs in {[str(r) for r in empty]}")
 
 
 if __name__ == "__main__":

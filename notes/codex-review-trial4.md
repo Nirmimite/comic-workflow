@@ -1,7 +1,7 @@
 ## Bugs
 
-- [scripts/iterate.py](scripts/iterate.py:623): A two-shot move marked `needs_review` is still made the current image, and the loop continues from it. The flag only writes to the log and prints a message; it does not pause the run. If review is meant to prevent unreviewed moves from feeding later steps or `final.png`, this does not enforce it.
-- [scripts/iterate.py](scripts/iterate.py:550): `--outline-paste` is exposed as a general option, but it invokes GrabCut on every composite move/resize. The notes say this approach made artifacts worse and was reverted. Keeping it runnable risks reintroducing that known failure path.
+- [scripts/iterate.py](../scripts/iterate.py#L623): A two-shot move marked `needs_review` is still made the current image, and the loop continues from it. The flag only writes to the log and prints a message; it does not pause the run. If review is meant to prevent unreviewed moves from feeding later steps or `final.png`, this does not enforce it.
+- [scripts/iterate.py](../scripts/iterate.py#L550): `--outline-paste` is exposed as a general option, but it invokes GrabCut on every composite move/resize. The notes say this approach made artifacts worse and was reverted. Keeping it runnable risks reintroducing that known failure path.
 
 ## Decisions and review flag
 

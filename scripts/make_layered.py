@@ -41,17 +41,15 @@ import yaml
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
+from cast import CAST  # noqa: E402
 from paths import PY  # noqa: E402
 sys.path.insert(0, str(ROOT / "scripts"))
 GREEN = ("Isolated alone on a flat solid bright green (#00ff00) chroma-key background, no floor, no wall, no scenery")
 PLATE_TAIL = " No characters, no people, no animals. No text, no speech bubbles."
 PAPER = (236, 231, 220)
 STEPS = ["target", "green", "pick", "plates", "compose", "check", "sheet"]
-CANON_Q = {"glasses": ("panda", "Is the panda wearing glasses?", True),
-           "logo": ("both", "Is there a logo, brand symbol or any text visible?", False),
-           "wings": ("dragon", "Does the dragon have wings?", False),
-           "clothing": ("dragon", "Is the dragon wearing clothing?", False)}
-CANON_GATES = {"glasses", "logo"}  # calibration 2026-12-18 (plan v3); wings, clothing logged only (no negatives)
+CANON_Q = CAST.canon_questions  # per-layer canon questions (casts/<cast>/cast.yaml)
+CANON_GATES = CAST.canon_gates  # calibration 2026-12-18 (plan v3); the others are logged only
 SUPPORT_RE = r"\b(lean|leans|leaning|sit|sits|sitting|seated|resting|rests on|rest on|kneel|kneeling|perch|perched)\b"
 FACE_EPS = 0.01
 
@@ -313,7 +311,7 @@ def step_compose(p, d):
          "--out", str(d / "layers")])
     ev = [json.loads(x) for x in open(d / "layers" / "phase1.jsonl")]
     props = {Path(e["image"]).name: e for e in ev if e.get("event") == "plate_props"}
-    need = {x for L in p["layers"].values() for x in L.get("props", [])} | {"person", "panda", "dragon"}
+    need = {x for L in p["layers"].values() for x in L.get("props", [])} | {"person", *CAST.ids}
     plates = sorted(x.name for x in (d / "layers" / "plates").glob("plate-*.png"))
     chosen = None
     for name in plates:
@@ -366,8 +364,8 @@ def preflight(p, seeds):
     if set(p["layers"]) != set(p["chars"]):
         raise SystemExit(f"{p['id']}: layers must name exactly the chars")
     for r in p.get("refs", []) + [r for L in p["layers"].values() for r in L.get("refs", [])]:
-        if not (ROOT / "data/refs" / f"{r}.png").exists():
-            raise SystemExit(f"{p['id']}: ref {r} not in data/refs")
+        if not (CAST.refs_dir / f"{r}.png").exists():
+            raise SystemExit(f"{p['id']}: ref {r} not in {CAST.refs_dir}")
     for b in p.get("bbox", []):
         t, l, bo, r = b["bbox"]
         if not (0 <= t < bo <= 1000 and 0 <= l < r <= 1000) or b["id"] not in p["chars"]:
@@ -396,7 +394,7 @@ def calibrate(out: Path):
         d = out / sc
         d.mkdir(parents=True, exist_ok=True)
         loc = J.locate(target)
-        for w in ("panda", "dragon"):
+        for w in CAST.ids:
             sl = [(s, gdir / f"{pat.format(w=w)}__s{s}.png", gdir / "mattes" / f"{pat.format(w=w)}__s{s}__layer.png")
                   for s in (1, 2, 3, 4)]
             pick, rows, thr = pick_layer(J, target, loc.get("chars", []), w, sl, d)

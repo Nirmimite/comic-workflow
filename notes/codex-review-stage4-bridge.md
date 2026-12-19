@@ -18,7 +18,7 @@
 
 - **Flat route — behavior is explicit, but weaker than layered route.** It only runs for a panel named in `--allow-flat`, and provenance marks it `route: flat`; that satisfies the explicit opt-in intent. It does not run a recomposition check, which is expected for a flat image. It also labels loop edits as falling back to blend rather than blocking them.
 
-- **Recompose exactness and placement — correct.** `placed_alpha()` uses the same resize dimensions, integer offsets, crop, and paste placement as [`iterate.py`](../comic-workflow/scripts/iterate.py#L719). The exactness check calls `recompose(man)` and compares maximum per-channel difference against the composite; nonzero difference aborts export.
+- **Recompose exactness and placement — correct.** `placed_alpha()` uses the same resize dimensions, integer offsets, crop, and paste placement as `iterate.py`. The exactness check calls `recompose(man)` and compares maximum per-channel difference against the composite; nonzero difference aborts export.
 
 ## Fixture and Studio behavior
 

@@ -1039,3 +1039,39 @@ Same session:
 - Verified that values are equal before and after. The hookup re-export art, sha and clearance are byte-identical, the stale-review test passes, the layered check is exact, `run.py` records the same comic-repo sha, and a relative override now works.
 - Plan and two Codex reviews: `notes/plan-guide-restructure.md`, `notes/codex-review-guide-restructure*.md`.
 - Other guide corrections from Codex were adopted after spot checks. They are listed in `notes/codex-review-guide-restructure-results.md`: A2 row, ambiguity-excluded loop metrics, raw pick-fit counts, synthetic stale-test receipts, costs, and reversed review attribution.
+
+## 2026-12-19 — Public-release prep: cleanup, cast refactor, A6 (fixed captions), Context r3
+Anuj's request: clean up anything temporary or stale; publish this repo in the Nirmimite org, made generic enough for anyone's comic; put the train/test data and the model on Hugging Face under `nirmimite`, with nothing private committed. He also asked to "Redrain AI", which I read as retraining A5 on the corrected captions, now run as A6. On the Context proof: "the text was pretty big. It can be a little smaller. Character-wise the dragon should be a little bigger than the panda but again that is still fine."
+Plan: `notes/plan-public-release.md`. Codex rated the plan AGREE WITH CHANGES (`notes/codex-review-public-release.md`); the diff reviews (`notes/codex-review-public-release-diff*.md`) are round 1 FAIL and round 2 FAIL, all addressed, with round 3 pending.
+
+**Cleanup.** Everything was moved to `~/.Trash/comic-workflow-cleanup-2026-12-19` (16 GB+), not deleted:
+- `train/out-smoke` and `train/out-A0..A4`; each `loss.html` was first copied into its run folder.
+- A0–A3 training PNGs and `.mflux_cache`. Captions stay, and per-image sha256 + caption manifests are kept in `data/train-manifests/`.
+- The pathtest folders and the old `runs/hf-eval-staging`.
+- The HF cache dropped the out-of-scope models (FLUX.2 klein 9B, Qwen-Image-2.1, MiniCPM-V-4.6, Qwen3-VL-2B, InternVL3.5-1B), freeing 72.7 GB.
+
+**Generic cast.** Everything character-specific now lives in `casts/dpvd/` (`cast.yaml` + `checklist.py`), read through `scripts/cast.py` and selected with `COMIC_CAST`.
+- Exactly two characters are supported.
+- `tests/test_cast.py` (27 checks) pins every dpvd string to the values recorded at d113661. That covers 1,536 prompt cases, 84 panel routes, 54 loop instructions, 28 score summaries and 64 A5 eval prompt/ref pairs.
+- It also covers a renamed cat/owl cast, whole-word matching ("catch" is not "cat"), refusal before model load, the builder's overlap guard, and export provenance (stale sidecars, mirrored layers, edit vs placement-only loop steps).
+
+**Export provenance.** `export_episode.generation()` now follows the actual target or layer records, through the manifest `parent` chain, instead of scanning sidecars. The edit loop logs cast + LoRA in its start record.
+
+**A6.** A5's rules applied to the corrected sources:
+- `scripts/fix_caption_sources.py` (123 sources fixed by sha256).
+- `scripts/a4_prop_captions.py` (reproduces 365/365 A4 captions; 35 change on true sources).
+- `build_data_A5.py --captions data/captions-A4-fixed.jsonl --dst train/data-A6`.
+- Result: 270 kept, 95 dropped, 49 views rewritten, 350 images after repeats; per-image provenance is in `data/train-manifests/train-data-A6-provenance.jsonl`.
+- Kept images by origin: published 40, local FLUX 21, Hunyuan 105, Nano Banana 3 95, FLUX 3.1 5, Seedream 4.
+- Training started 21:56 (1,400 steps, same config as A5). Eval is at step 1320 with and without refs, against A5's exact file set.
+
+**Comic repo.** `studio.mjs` gains a per-episode `dialogueFontPx` (integer 64–85; the default 85 renders byte-identically, checked on 12/12 files).
+
+**Context r3.**
+- 72px lettering with resized balloons, which is about 13.7px at the 390px preview, below the 16px brand rule. That needs Anuj's call.
+- Panda scaled layer-exact by 0.85 in all four panels with `iterate.py --move-method auto`; the results are held for review.
+- p4: every candidate failed only on the judge flag "dragon human-like hands". The Dragon layer is byte-identical and identically placed in all 9 candidates, so this is a judge false alarm. I exported the round-1 candidate with the override recorded as `needs_review`.
+- The p1/p3 tail anchors moved to the measured head points. Tails end within 0.0135 W of their speaker, with 0 px balloon overlap.
+- Codex passed brief, research, story and art_plan (`notes/codex-review-context-r3.json`); receipts were written and the r2 ones archived.
+- Proof: `runs/stage4/episodes/2026-12-19-context-r3-proof`. Sign-off sheet: `notes/figures/context-r3-panda-shrink-signoff.png`.
+- Operational note: an earlier single-panel `make_layered` check had overwritten `status.json` with only p1, so the first export skipped p2–p4. Rebuilt with `--steps check` (CPU, exact).

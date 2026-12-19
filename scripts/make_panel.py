@@ -13,7 +13,7 @@ One model is loaded at a time (24 GB machine). Run through run.py for telemetry:
 
 Panel spec (YAML list under `panels:`):
   - id: p1-dragon-explains
-    chars: [dragon]                 # [panda] | [dragon] | [panda, dragon] (left-to-right order is in the text)
+    chars: [dragon]                 # cast character ids: one, or both (left-to-right order is in the text)
     text: "Medium shot, three-quarter view facing left. Vibe Dragon explaining calmly, one clawed finger raised."
     refs: [dragon-004-p4-pointing-3q]   # optional: override the default reference crops (pose-matched refs help views)
     bbox: [...]                     # optional, two-shots only: same format as eval/prompts.yaml
@@ -31,11 +31,11 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cast import CAST, rel as cast_rel  # noqa: E402
 from gen_batch import build_prompt, load, peak_gb, reset_peak  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-LORA = ROOT / "train/loras/A5-step0001320.safetensors"
-TRIG = {"panda": "dvpnda panda", "dragon": "vbdrgn wingless dragon"}
+LORA = CAST.lora  # the cast's single-character LoRA (casts/<cast>/cast.yaml)
 ROUTES = {
     "single": {"model": "flux2-4b", "q": 8, "steps": 4, "lora": LORA},
     "duo": {"model": "flux3", "q": 8, "steps": 16, "lora": None},
@@ -48,7 +48,7 @@ def route_of(p):
 
 def prompt_of(p, canon, route):
     if route == "single":
-        return ", ".join([TRIG[p["chars"][0]], "dpvdstyle", p["text"].rstrip(".")]) + ", no text, no speech bubbles, no logos"
+        return ", ".join([CAST.trigger(p["chars"][0]), CAST.style, p["text"].rstrip(".")]) + ", " + CAST.negative_tail
     sc = {"char": "duo", "text": p["text"], "bbox": p.get("bbox")}
     return build_prompt(sc, canon, use_bbox=bool(p.get("bbox")))
 
@@ -70,6 +70,13 @@ def contact(out: Path, items):
     sheet.save(out / "contact.png")
 
 
+
+def check_panels(panels):
+    bad = [p["id"] for p in panels if any(c not in CAST.ids for c in p["chars"])]
+    if bad:
+        raise SystemExit(f"panels {bad} name characters outside the cast {CAST.ids}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("spec")
@@ -77,9 +84,9 @@ def main():
     ap.add_argument("--only", nargs="*", help="panel ids (prefix match)")
     a = ap.parse_args()
     spec = yaml.safe_load(Path(a.spec).read_text())
-    cov = yaml.safe_load((ROOT / "data/coverage.yaml").read_text())
-    canon, default_refs = cov["canon"], cov["refs"]
+    canon, default_refs = CAST.canon, CAST.refs
     panels = [p for p in spec["panels"] if not a.only or any(p["id"].startswith(o) for o in a.only)]
+    check_panels(panels)  # before any model loads
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     jobs = [(p, s) for p in panels for s in p.get("seeds", spec.get("seeds", [1, 2]))]
@@ -97,7 +104,7 @@ def main():
         for p, seed in rj:
             n += 1
             refs = p.get("refs") or [x for c in p["chars"] for x in default_refs[c][:2]]
-            ref_paths = [str(ROOT / "data/refs" / f"{x}.png") for x in refs]
+            ref_paths = [str(CAST.refs_dir / f"{x}.png") for x in refs]
             w, h = p.get("size", spec.get("size", [1024, 1024]))
             prompt = prompt_of(p, canon, route)
             reset_peak()
@@ -108,7 +115,7 @@ def main():
             stem = f"{p['id']}__s{seed}"
             img.image.save(out / f"{stem}.png")
             meta = {"panel": p["id"], "route": route, "model": R["model"], "q": R["q"], "steps": R["steps"],
-                    "lora": str(Path(R["lora"]).relative_to(ROOT)) if R["lora"] else None, "chars": p["chars"],
+                    "lora": cast_rel(R["lora"]), "chars": p["chars"],
                     "refs": refs, "bbox": bool(p.get("bbox")) and route == "duo", "seed": seed, "size": [w, h],
                     "prompt": prompt, "image_s": round(dt, 2), "mlx_peak_gb": round(peak_gb(), 2), "spec": str(a.spec)}
             (out / f"{stem}.json").write_text(json.dumps(meta, indent=2))

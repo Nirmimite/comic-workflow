@@ -12,7 +12,6 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-import yaml
 from PIL import Image
 from skimage.color import lab2rgb, rgb2lab
 
@@ -30,8 +29,8 @@ def tone_hist(im):  # identical to eval/score.py
 
 
 def refs():
-    cov = yaml.safe_load((ROOT / "data/coverage.yaml").read_text())
-    ims = [Image.open(ROOT / "data/refs" / f"{n}.png") for c in ("panda", "dragon") for n in cov["refs"][c]]
+    from cast import CAST
+    ims = [Image.open(CAST.refs_dir / f"{n}.png") for c in CAST.ids for n in CAST.refs[c]]
     pooled = np.concatenate([lab(i.resize((512, 512)))[..., 0].ravel() for i in ims])
     return np.sort(pooled), np.mean([tone_hist(i) for i in ims], axis=0)
 

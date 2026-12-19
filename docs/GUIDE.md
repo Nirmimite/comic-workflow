@@ -396,14 +396,24 @@ Tail tip to nearest speaker pixel, in panel widths (tolerance 0.03): p1 0.012, p
 
 The LoRAs, configs and an eval snapshot are in private Hugging Face repos. Git does track 10 reference crops (`data/refs/`), captions, manifests, scores and label files.
 
-**This is not a drop-in tool for other characters.** Character names, trigger words, canon questions, CLI choices and identity references are hard-coded, for example in:
-- `scripts/make_panel.py`;
-- `scripts/judge.py`;
-- `scripts/iterate.py` (`--chars panda|dragon`);
-- `scripts/make_layered.py`;
-- `eval/score.py`.
+**Using your own characters: write a cast.** Everything character-specific lives in a cast folder, `casts/<name>/`, not in the code:
+- `cast.yaml`:
+  - character ids, names and short descriptions (the judge's locate prompt);
+  - LoRA trigger plus class noun, and the style token;
+  - canon paragraphs and reference crops;
+  - the canon yes/no questions the layer pick asks, and which of them are gates;
+  - pose references for turns;
+  - the LoRA path.
+- `checklist.py`: the anatomy checklist (prompt, JSON schema and flag rules) used by the judge and the dataset audit.
 
-To reuse it you'd change those, cut your own reference crops, and train your own LoRA on captions of what is drawn, with class nouns in the triggers.
+Copy `casts/dpvd/`, edit it, and run with `COMIC_CAST=casts/<name>`. The pipeline supports **exactly two characters**: two-shots, identity margins and the edit loop assume a pair. Either character can appear alone in a single-character panel.
+
+You still need, for your characters:
+- reference crops;
+- a LoRA trained on captions of what is drawn, with class nouns after the triggers;
+- a calibration of the canon gates (see the layered-production section).
+
+`tests/test_cast.py` checks that the cast reproduces the pre-refactor behaviour on recorded inputs, and that a renamed cast carries none of our names. The scripts that built this comic's dataset (`make_prompts.py`, `openrouter_gen.py`, `vlm_audit.py`'s cost ledger, `build_data_A5.py`) and some experiment scripts remain records of this project rather than general tools.
 
 **Setup**
 ```bash

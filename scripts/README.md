@@ -42,7 +42,10 @@ Each script's docstring has its full usage and options; descriptions below are i
 | `intake_cells.py` | Cut teacher-model sheets into cells, clean them up, and queue every cell for human approval. |
 | `review_server.py` | Local click-through approval for teacher-model cells (data/incoming/cells/**). |
 | `vlm_audit.py` | Automatic anatomy/canon/prop check of training images with a vision LLM via OpenRouter chat completions. |
-| `build_data_A5.py` | Build train/data-A5 from data-A4 (approved Anuj, 2026-12-14). |
+| `build_data_A5.py` | Build train/data-A5 from data-A4 (approved Anuj, 2026-12-14); `--captions/--dst/--log` build A6 from the corrected sources. |
+| `fix_caption_sources.py` | Correct the A4 caption records' `source` by content hash (123/365 named the wrong teacher cell). |
+| `a4_prop_captions.py` | Reproduce the A4 prop-caption rule (`--verify`: 365/365) and recompute it on the true sources. |
+| `dataset_provenance.py` | Per-image provenance of a training build (origin, model, route, approval, caption, drop reason). |
 
 ## LoRA training (Stage 3)
 
@@ -115,6 +118,9 @@ Each script's docstring has its full usage and options; descriptions below are i
 | Script | Purpose |
 |---|---|
 | `paths.py` | Machine-specific locations, in one place. |
+| `cast.py` | The cast: everything character-specific, loaded from `casts/<name>/` (`COMIC_CAST`, default `casts/dpvd`). |
+
+Tests: `tests/test_cast.py` (CPU, no models) pins the default cast to the recorded values and checks a renamed cast.
 
 ## Data publishing
 
@@ -129,4 +135,4 @@ watcher) are tools. The `queue_*.sh` files are **run records**: the exact comman
 `notes/journal.md`, kept for reproducibility. They contain machine-specific absolute paths and are not meant to be
 run as-is on another machine; read them as recipes.
 
-`queue_9b_last.sh`, `queue_A1_1320_clip.sh`, `queue_batch05.sh`, `queue_expression_detail.sh`, `queue_judge_bakeoff.sh`, `queue_layered_screen.sh`, `queue_layered_test_v3_loops.sh`, `queue_layered_validate_loops.sh`, `queue_layers_phase1.sh`, `queue_layers_phase2.sh`, `queue_layers_phase3.sh`, `queue_layers_phase3_v2.sh`, `queue_layers_s2.sh`, `queue_layers_tone_guard.sh`, `queue_loop_trial2.sh`, `queue_loop_trial3.sh`, `queue_loop_trial4.sh`, `queue_loop_trial5.sh`, `queue_move_exp.sh`, `queue_probe_caption_style.sh`, `queue_shortprompt_A1_A2.sh`, `queue_stage1.sh`, `queue_stage1b.sh`, `queue_stage2.sh`, `queue_stage2b.sh`, `queue_stage3_A0.sh`, `queue_stage3_A0eval.sh`, `queue_stage3_A1.sh`, `queue_stage3_A2.sh`, `queue_stage3_A3.sh`, `queue_stage3_A4.sh`, `queue_stage3_A5.sh`, `queue_stage3_norefs.sh`, `queue_stage3_smoke.sh`, `queue_twoshots_flux3.sh`, `queue_val_2b.sh`
+`queue_9b_last.sh`, `queue_A1_1320_clip.sh`, `queue_batch05.sh`, `queue_context_r2_panda_smaller.sh`, `queue_expression_detail.sh`, `queue_judge_bakeoff.sh`, `queue_layered_screen.sh`, `queue_layered_test_v3_loops.sh`, `queue_layered_validate_loops.sh`, `queue_layers_phase1.sh`, `queue_layers_phase2.sh`, `queue_layers_phase3.sh`, `queue_layers_phase3_v2.sh`, `queue_layers_s2.sh`, `queue_layers_tone_guard.sh`, `queue_loop_trial2.sh`, `queue_loop_trial3.sh`, `queue_loop_trial4.sh`, `queue_loop_trial5.sh`, `queue_move_exp.sh`, `queue_probe_caption_style.sh`, `queue_shortprompt_A1_A2.sh`, `queue_stage1.sh`, `queue_stage1b.sh`, `queue_stage2.sh`, `queue_stage2b.sh`, `queue_stage3_A0.sh`, `queue_stage3_A0eval.sh`, `queue_stage3_A1.sh`, `queue_stage3_A2.sh`, `queue_stage3_A3.sh`, `queue_stage3_A4.sh`, `queue_stage3_A5.sh`, `queue_stage3_A6.sh`, `queue_stage3_norefs.sh`, `queue_stage3_smoke.sh`, `queue_twoshots_flux3.sh`, `queue_val_2b.sh`

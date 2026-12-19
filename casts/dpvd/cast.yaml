@@ -1,0 +1,64 @@
+# The cast: everything character-specific that the pipeline needs. To use the pipeline with your own characters,
+# copy this folder (casts/<name>/), edit it, and set COMIC_CAST=casts/<name>. See docs/GUIDE.md section 8.
+#
+# Strings here are sent to models verbatim (LoRA triggers, judge prompts), so editing them changes behaviour.
+# tests/test_cast.py pins this cast's generated strings to the values every recorded result used.
+name: Dev Panda & Vibe Dragon
+
+# Character descriptions (canon paragraphs + style + forbid list) and identity reference crops. A new cast can write
+# `canon:` and `refs:` here directly; this cast reads them from the dataset coverage grid, where they were defined.
+coverage: data/coverage.yaml
+refs_dir: data/refs            # reference crops: <refs_dir>/<name>.png
+
+# The single-character LoRA (FLUX.2 klein 4B). make_panel.py and iterate.py load it; export provenance records it.
+lora: train/loras/A5-step0001320.safetensors
+
+# The held-out eval set (gen_batch.py, eval/score.py); its character and bbox ids must be this cast's ids.
+eval_prompts: eval/prompts.yaml
+
+# LoRA tokens. `style` is the style trigger; each character's `trigger` is its LoRA token and `class_noun` follows it
+# in short prompts ("dvpnda panda"), as in the A5/A6 training captions.
+style: dpvdstyle
+
+# Order matters: it is the order used in two-shot prompts and captions.
+characters:
+  panda:
+    name: Dev Panda
+    loop_name: Dev Panda (the panda)          # how the edit loop names the character in editor prompts
+    describe: a giant panda in a hoodie and spectacles   # used in the judge's locate prompt
+    trigger: dvpnda
+    class_noun: panda
+    pose_refs: {left: panda-002-r2-listening-profile, right: panda-002-r2-listening-profile}
+  dragon:
+    name: Vibe Dragon
+    loop_name: Vibe Dragon (the dragon)
+    describe: an Eastern dragon with horns
+    trigger: vbdrgn
+    class_noun: wingless dragon
+    pose_refs: {left: dragon-004-p2-sipping-profile, right: dragon-004-p2-sipping-profile}
+
+# Appended to every short single-character prompt.
+negative_tail: no text, no speech bubbles, no logos
+
+# Canon yes/no questions the layered pick asks the judge about each layer: key -> [character | both, question, wanted].
+# `gates` are enforced (calibrated 2026-12-18); the rest are logged only.
+canon_questions:
+  glasses: [panda, "Is the panda wearing glasses?", true]
+  logo: [both, "Is there a logo, brand symbol or any text visible?", false]
+  wings: [dragon, "Does the dragon have wings?", false]
+  clothing: [dragon, "Is the dragon wearing clothing?", false]
+canon_gates: [glasses, logo]
+
+# Words the judge's object list shares with the characters themselves (never treated as a scene prop).
+character_words: [panda, dragon, glasses, spectacles, hoodie, thumbs, hand, paw, claw, horn, scale]
+
+# The anatomy checklist (prompt, schema and flag rules) lives in checklist.py next to this file.
+# Flag prefixes that count as anatomy/canon failures: `judge` for the judge's audit agreement, `loop` for edit guards.
+anatomy_flags:
+  judge: ["characters", "extra character", "panda ears", "panda eye patches", "spectacles", "no hoodie", "panda no arms",
+          "dragon no arms", "panda head deformed", "dragon head deformed", "dragon tails", "dragon human-like hands",
+          "dragon wings", "dragon clothing", "hybrid", "extra/missing limbs", "limb on wrong", "duplicated prop",
+          "missing hand", "laptop with"]
+  loop: ["characters", "extra character", "panda ears", "panda eye patches", "spectacles", "no hoodie",
+         "dragon tails", "dragon human-like hands", "dragon wings", "dragon clothing", "hybrid", "extra/missing limbs",
+         "limb on wrong", "missing hand"]
