@@ -1,0 +1,11 @@
+You are the INDEPENDENT reviewer (read-only) for revision 2 of a comic episode. You did not write any of it; Claude (Producer/Writer/Art director) did.
+Episode dir: ../dev-panda-and-vibe-dragon/.local/episodes/2026-12-18-context (brief.json, angles.json, research.md, story.md, episode.json, art_plan.md, art_plan/layered-spec.yaml, pipeline.json; revision 1 is archived in revisions/r1-single-character/ and reviews/archive/).
+Rules: read notes/codex-prompt-context-preart.md (same framework files, same binding decisions) and your earlier outputs notes/codex-review-context-preart-r2.json.
+What changed and why: Anuj rejected the r1 proof ("results re not good, each panel has just 1 character, it can be a 2 strip comic also") and then chose "4 panels, both in each": same template and lines, both characters in every panel, listener reacts. Dialogue and research are unchanged; p1's balloon box was enlarged to the template maximum after the r1 proof (first line touched the balloon curve). The r1 proof is runs/stage4/episodes/2026-12-18-context-proof/renders/384fa2bf5676b1d1/strip.png (attached first) for context only.
+Evidence for two-shot feasibility on this tool: notes/plan-stage4-hookup.md results; runs/stage4/episodes/2026-12-18-stage4-hookup/art/p1.provenance.json and p4.provenance.json (clearance top_y vs spec bbox tops in production/stage4-hookup.yaml). Spec preflight passed (export_episode.py --preflight-only). Check the new spec yourself: facing per layer vs prompt, bbox tops vs balloon bottoms, z order, support props, refs per layer, no text/logos, continuity of props (mug p1-p3, gone in p4) and location.
+Use EXACTLY these keys:
+- brief: intent, format, references, footer, acceptance
+- research: sources, claims, uncertainty, fiction
+- story: stakes, causality, reversal, payoff, voices, visual_action
+- art_plan: composition, identity, expressions, lettering, reference_match
+Output ONLY {"brief": STAGE, "research": STAGE, "story": STAGE, "art_plan": STAGE}, STAGE = {"status": "pass"|"revise", "checks": {key: {"result": "pass"|"revise", "evidence": "<specific>"}}, "unresolved": [], "limitations": []}. Pass only if every check passes and unresolved is empty. Repairs that change dialogue words must be phrased as a question for Anuj.
