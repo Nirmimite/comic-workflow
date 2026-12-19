@@ -44,6 +44,8 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
 | A4 refs | short2 | 0.327 | 1.00 | 0.271 | 0.291 | 0.477 |
 | **A5 refs** | short3 | **0.349** | 1.00 | 0.265 | 0.303 | 0.500 |
 | **A5 text** | short3 | **0.352** | 1.00 | 0.237 | 0.303 | 0.706 |
+| A6 refs | short3 | 0.340 | 1.00 | 0.270 | 0.233 | 0.513 |
+| A6 text | short3 | 0.316 | 1.00 | 0.280 | 0.225 | 0.711 |
 - A0 (40 real crops) already taught identity + style; LoRA trained on base transfers to distilled 4B.
 - Teacher data taught rear views and canon (A2/A3); prompt format mattered more than the data change (A1/A2 short).
 - A5 = recaptioned to what is drawn + class nouns ("wingless dragon"): best identity.
@@ -51,6 +53,10 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
   Banana 105, FLUX 3.1 9, Seedream 9), so A5's audit-based drops/rewrites for those used the wrong audit. Scores stand;
   the causal credit to recaptioning is not established (journal 2026-12-19). Still failing: pure profile
   (comes out 3/4), text-only Panda loses spectacles, `</>` hoodie logo with refs, wings on "dragon leans over".
+- A6 (2026-12-20) = A5's rules on the corrected sources (270 kept, 95 dropped, 49 rewrites): not better than A5. Panda
+  about unchanged; Dragon lower in both arms (single margin about -0.03 paired, A6 better on 1-2/6; two-shot Dragon
+  margin 0.30 -> 0.23); visually near-identical, and the s42 "leans over" wings are gone. Two seeds cannot say how
+  general the Dragon drop is; the cause of A5's gain over A4 stays unresolved. The default stays A5.
 - Runs B (separate LoRAs) and C (MOSS, cloud) were not run: FLUX 3 + bboxes solved two-shot placement instead.
 - LoRAs A0–A5 + configs: private HF repo `nirmimite/dpvd-lora`.
 

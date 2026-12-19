@@ -1,6 +1,6 @@
 {
   "model": "flux2-klein-base-4b",
-  "data": "train/data-A1",
+  "data": "../data-A1",
   "seed": 42,
   "steps": 20,
   "guidance": 1.0,

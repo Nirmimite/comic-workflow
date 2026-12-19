@@ -1075,3 +1075,21 @@ Plan: `notes/plan-public-release.md`. Codex rated the plan AGREE WITH CHANGES (`
 - Codex passed brief, research, story and art_plan (`notes/codex-review-context-r3.json`); receipts were written and the r2 ones archived.
 - Proof: `runs/stage4/episodes/2026-12-19-context-r3-proof`. Sign-off sheet: `notes/figures/context-r3-panda-shrink-signoff.png`.
 - Operational note: an earlier single-panel `make_layered` check had overwritten `status.json` with only p1, so the first export skipped p2–p4. Rebuilt with `--steps check` (CPU, exact).
+
+## 2026-12-20 — A6 result: corrected caption sources do not beat A5
+- **Training:** A6 trained 1,400 steps in 159 min wall, on the first attempt. Peak swap was 12.3 GB; step times varied with a median of about 3.47 s and no sustained slowdown.
+- **Eval:** at step 1320, with and without refs, on A5's exact 32-image set (both 32/32 scored).
+
+| @1320 | single margin | Panda | Dragon | duo Panda | duo Dragon | tone |
+|---|---|---|---|---|---|---|
+| A5 refs | 0.349 | 0.321 | 0.388 | 0.265 | 0.303 | 0.500 |
+| A6 refs | 0.340 | 0.323 | 0.367 | 0.270 | 0.233 | 0.513 |
+| A5 text | 0.352 | 0.279 | 0.390 | 0.237 | 0.303 | 0.706 |
+| A6 text | 0.316 | 0.287 | 0.375 | 0.280 | 0.225 | 0.711 |
+
+- **Paired by scenario and seed:**
+  - Panda: delta -0.003 without refs (A6 better 2/6) and -0.011 with refs (1/6).
+  - Dragon: delta -0.034 without refs (1/6) and -0.031 with refs (2/6).
+- **Visual check** (`notes/figures/A5-vs-A6-refs-s42.png`, `-s7.png`; my look, not a blind label): the two are near-identical. At s42, "dragon leans over" has wings with A5 and none with A6.
+- **Reading:** the provenance fix did not help, and Dragon came out lower in both arms on this eval set. Two seeds × 3 scenarios per character cannot say how general that is, and the cause of A5's gain over A4 stays unresolved. Codex round 6 reproduced every number (PASS WITH NITS, nits applied). The cast default stays A5; A5 or A6 is Anuj's call.
+- **Training configs:** paths are now relative. I checked against the mflux source: `data` resolves from the config's folder and `output_path` from the working directory. I verified that the A6 config resolves to `train/data-A6` (350 PNGs) through mflux's own resolver.

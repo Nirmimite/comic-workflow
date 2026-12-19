@@ -156,6 +156,8 @@ Moves, resizes and removals are then layer operations, not repaints.
 | A4 refs | short2 | 0.327 | 1.00 | 0.477 |
 | **A5 refs** | short3 | **0.349** | 1.00 | 0.500 |
 | **A5 text-only** | short3 | **0.352** | 1.00 | 0.706 |
+| A6 refs | short3 | 0.340 | 1.00 | 0.513 |
+| A6 text-only | short3 | 0.316 | 1.00 | 0.711 |
 
 The eval prompts changed between rows (long → short → short2 → short3), so tone and small margin differences across them are not like-for-like.
 
@@ -170,7 +172,13 @@ The eval prompts changed between rows (long → short → short2 → short3), so
 - I verified this by hashing every training PNG against its recorded source and against every cell.
 - The trained pixels were the right images. But A5's audit-driven drops and view rewrites for those 123 were decided from another image's audit.
 - Codex's re-application of the A5 rules with correct mappings gives 95 drops and 49 rewrites instead of 98 and 53, with 33 inclusion decisions changing. I have not re-run that independently.
-- **So A5's measured scores stand, but "caption truth caused the gain" is not established.** The class nouns changed at the same time. Fixing the mapping and retraining is an open item.
+- **So A5's measured scores stand, but "caption truth caused the gain" is not established.** The class nouns changed at the same time.
+
+**A6: the retrain on corrected sources (2026-12-20).** `fix_caption_sources.py` re-points the 123 records by content hash, and `a4_prop_captions.py` recomputes the A4 prop step on the true sources (35 captions change). Then the A5 rules run unchanged: 270 kept, 95 dropped, 49 rewrites, 350 images, same training settings, evaluated at step 1,320 like A5 (the full runs ended at 1,388 and 1,400 steps). Per-image provenance is in `data/train-manifests/train-data-A6-provenance.jsonl`.
+- **A6 does not beat A5.** Panda is about unchanged (paired single margin −0.003 and −0.011). Dragon is lower on this eval set: the paired single-character margin drops by about 0.03 (A6 better on 1–2 of 6 images), and the two-shot Dragon margin falls from 0.30 to 0.23.
+- Visually the two are near-identical at both seeds (`notes/figures/A5-vs-A6-refs-s{42,7}.png`). One canon difference: at seed 42, "Dragon leans over" grows wings with A5 and not with A6.
+- The fair reading: **correcting the caption provenance did not help, and Dragon came out lower in both arms on this eval set.** Two seeds × 6 singles per character cannot say how general that drop is. The cause of A5's gain over A4 stays unresolved.
+- `casts/dpvd/cast.yaml` still loads A5. A6 is the one whose training records are correct.
 
 **Still failing at A5**
 - Pure profiles come out three-quarter.
@@ -380,8 +388,8 @@ Tail tip to nearest speaker pixel, in panel widths (tolerance 0.03): p1 0.012, p
 |---|---|
 | Teacher images (OpenRouter) | $3.9728 generation + $0.1438 vision audit = $4.1166 of the $5 cap |
 | Model downloads (the four baseline models) | 97 GB using mflux's own allow patterns (`scripts/mflux_patterns.json`), instead of 143 GB |
-| LoRA training | A5: 1,388 steps at 512², rank 16, 143.5 min wall |
-| LoRA eval | A5 @1320: ~11 min per arm (refs / text-only) |
+| LoRA training | A5: 1,388 steps at 512², rank 16, 143.5 min wall; A6: 1,400 steps, 159 min wall (peak swap 12.3 GB) |
+| LoRA eval | A5 @1320: ~11 min per arm (refs / text-only); A6 @1320: 20.1 min text-only, 14.0 min with refs (machine under swap load) |
 | Layered episode | Context r2, 4 two-shot panels: 32.9 min summed subprocess time over 24 steps, excluding labelling and review (35.5 min from first start to last finish, which includes my labelling pause) |
 
 ## 8. How to reproduce
@@ -452,7 +460,7 @@ Single panels without layers: `scripts/make_panel.py <spec.yaml> --out <dir>` (u
 | Telemetry | `scripts/run.py`, `scripts/train_loss.py`, `scripts/sync_downloads.py`, `scripts/watch_results.sh` |
 | Eval | `eval/prompts.yaml`, `eval/score.py` (DINOv2 identity margin, leakage, CLIP, tone), `scripts/gen_batch.py`, `scripts/sheet_compare.py`, `scripts/build_gallery.py` |
 | Data | `data/coverage.yaml`, `scripts/extract_crops.py`, `scripts/cleanup_crops.py`, `scripts/make_prompts.py`, `scripts/openrouter_gen.py`, `scripts/intake_cells.py`, `scripts/review_server.py`, `scripts/vlm_audit.py`, `scripts/build_data_A5.py` |
-| Training | `train/configs/*.json` (mflux-train; absolute paths inside, so edit for your machine) |
+| Training | `train/configs/*.json` (mflux-train from the repo root: `data` is relative to the config file, `output_path` to the working directory; resuming from a checkpoint reads the data root recorded in its `run.json`) |
 | Generation | `scripts/make_panel.py`, `scripts/outpaint_panel.py`, `scripts/tone_match.py` |
 | Judge | `scripts/judge.py` (`LOOP_JUDGE`), `scripts/calibrate_canon_judge.py`, `scripts/judge_*.py` |
 | Edit loop | `scripts/iterate.py`, `scripts/region_diff.py`, `scripts/noop_metric.py`, `scripts/loop_metrics.py` |
@@ -465,8 +473,8 @@ Single panels without layers: `scripts/make_panel.py <spec.yaml> --out <dir>` (u
 
 ## 10. Open items
 
-- Context r2: Anuj's pick-sheet verdicts, then the artwork review, render and layout review.
-- **The A4/A5 caption-mapping bug:** fix the source mapping, rebuild A5's drops and rewrites, and retrain before crediting recaptioning.
+- Context r3 (72px lettering, Panda ×0.85): Anuj's pick-sheet sign-off and the 72px vs 16px-rule call, then the artwork review, render and layout review.
+- **A5 or A6 as the default LoRA:** A6 has correct training records and scores within seed noise of A5 (Dragon slightly lower). Anuj's call.
 - Single-character panels: add a height guard without bboxes, or prefer two-shots.
 - The `--expr-detail` default is still Anuj's call.
 - 007 redo: the blind A/B sheet was shown to Anuj. "Looked fine" is recorded against it, but that attribution was assumed, not confirmed, and there was no per-row preference, so there's no comparative verdict yet.
