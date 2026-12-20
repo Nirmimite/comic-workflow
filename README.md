@@ -40,7 +40,7 @@ judge (Qwen3-VL-8B) is advisory.
 ```bash
 python3.13 -m venv ~/.venvs/comic-workflow
 ~/.venvs/comic-workflow/bin/pip install -r requirements.txt
-export DPVD_COMIC_REPO=/path/to/comic-repo   # default: sibling folder dev-panda-and-vibe-dragon
+export DPVD_COMIC_REPO=/path/to/comic-repo   # or put the path in ./paths.local; default: sibling folder dev-panda-and-vibe-dragon
 ```
 Also needs Node for the comic repo's compositor (`npm ci --ignore-scripts` in its `framework/`) and the private A5 LoRA
 for single-character generation. Entry points and the full workflow: `docs/GUIDE.md` §8.

@@ -427,7 +427,7 @@ You still need, for your characters:
 ```bash
 python3.13 -m venv ~/.venvs/comic-workflow
 ~/.venvs/comic-workflow/bin/pip install -r requirements.txt
-export DPVD_COMIC_REPO=/abs/path/to/comic-repo          # has framework/ (compositor) and comics/
+export DPVD_COMIC_REPO=/abs/path/to/comic-repo          # has framework/ (compositor) and comics/; or write it in ./paths.local
 (cd "$DPVD_COMIC_REPO/framework" && npm ci --ignore-scripts)
 ~/.venvs/comic-workflow/bin/hf auth login                # FLUX 3 Image Klein is gated: accept its terms with the SAME account
 ```

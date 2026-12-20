@@ -29,3 +29,6 @@ data/*.jsonl.bak
 *.key
 secrets/
 **/ledger.jsonl
+
+# one machine's comic-repo location (scripts/paths.py)
+paths.local
