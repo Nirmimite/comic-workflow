@@ -114,7 +114,7 @@ Interpretation, to be stated to Anuj: "Redrain AI" is read as **"Retrain A5"**, 
 - `nirmimite/dpvd-dataset` (dataset): the A6 training set (images plus captions), A4/A5/A6 caption files, source provenance per image, the audit file, and a card.
   - Licence: CC-BY-4.0 for Anuj's comic crops. The teacher-generated images are listed by provider, with a note that the providers' output terms apply.
 - `nirmimite/dpvd-eval` (dataset): re-staged eval set (`stage_hf_eval.py`), with its README.
-- **Visibility: public, as Anuj allowed.** If the old private repos turn up under nirmimite once the token can see them, upload into them and flip them public, rather than creating duplicates.
+- **Visibility (updated 2026-12-20):** uploaded **private** into the existing nirmimite repos (plus a new dpvd-dataset). Making them public is Anuj's pending decision, after the providers' output terms (notably Hunyuan's) were put to him.
 - Every upload is verified by size and sha256 against a manifest, as in the eval upload.
 
 ### 4. After A6

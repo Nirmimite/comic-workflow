@@ -1,0 +1,11 @@
+**BLOCK** for `fabc32edd68daa6e4da4982f7b3c939fab2a4e2c`. The rewrite removed the personal Hugging Face namespace, old token label, and exact historical scope. The history still identifies private organization repositories and records account capabilities.
+
+| Finding | Reachable commit and path |
+|---|---|
+| **Confirmed Hugging Face token permission.** The journal records that the token gained write access to the named organization. The release plan also describes the owner’s prior permission gap. | `780d2f6f20c1:notes/journal.md:1100`, `5bbf7058b4df:notes/plan-public-release.md:14–17,111,130` |
+| **Private Hugging Face repository identifiers.** Full organization-qualified IDs for the LoRA, training dataset, and eval dataset remain in upload defaults and release notes. The scripts and journal explicitly describe the destinations as private. | `780d2f6f20c1:scripts/publish_hf.py:4–7,87–91`, `780d2f6f20c1:notes/journal.md:1113`, `5bbf7058b4df:scripts/stage_hf_eval.py:6,24`, `5bbf7058b4df:notes/findings.md:55`, `5bbf7058b4df:notes/plan-public-release.md:112–116` |
+| **GitHub account capability.** The exact role was removed, but the plan still says the authenticated CLI can create repositories in the named organization. The review records org membership. | `5bbf7058b4df:notes/plan-public-release.md:13`, `5bbf7058b4df:notes/codex-review-public-release.md:7` |
+
+The historical gated-model account details also survive in anonymized form at `90a9d9caee74:notes/journal.md:31,41–47`. A separate research citation labels a third-party repository private while retaining its full identifier at `90a9d9caee74`, root research report, line 361. The citation survives under `docs/research/` from `4a8ceb52ded0`. Its visibility was unverified.
+
+I scanned all **58 reachable commits and 474 unique blobs** and verified that the tip tree matches the working repo’s `HEAD`. The scan found no credential values, private keys, personal email addresses, phone numbers, street addresses, or named absolute home paths. The only binaries are the ten reference PNGs introduced at `90a9d9caee74:data/refs/`. All have valid chunk checksums, clean image streams, and no ancillary chunks or trailing bytes. I applied the stated owner approvals, including the `Claude-Session` trailers, whose URLs I left unopened. The review was read-only.

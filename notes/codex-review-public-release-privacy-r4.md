@@ -1,0 +1,9 @@
+**SAFE WITH NITS** for `fabc32edd68daa6e4da4982f7b3c939fab2a4e2c`. I withdraw the round-three privacy block. None of the five items exposes the owner’s private information or provides a means to gain access.
+
+1. **Hugging Face repo IDs — intended public identifiers.** The three names are approved release destinations. Publishing the upload defaults does not grant access or change Hugging Face visibility.
+2. **GitHub repo creation — capability disclosure, no blocker.** `5bbf7058b4df:notes/plan-public-release.md:13` records that the authenticated CLI could create repos in the org. The public repo would show that it was created in the org. The note supplies no credential or way to exercise that permission.
+3. **Hugging Face token write access — capability disclosure, no blocker.** `780d2f6f20c1:notes/journal.md:1100` records the permission change without a token value, label, or exact scope list.
+4. **Gated-download story — approved anonymized history.** `90a9d9caee74:notes/journal.md:31,41–47` preserves the troubleshooting sequence with the account identity redacted.
+5. **Research citation — third-party reference.** The citation under `docs/research/` names a third-party repo. Its “Private” label does not establish current visibility, and the citation exposes no owner account data or access material.
+
+The nit is that `fabc32e:notes/plan-public-release.md:117` reads as though public Hugging Face visibility has already been approved, while the journal and scripts retain private staging. The owner’s visibility decision remains pending and does not block the GitHub push. The review was read-only.
