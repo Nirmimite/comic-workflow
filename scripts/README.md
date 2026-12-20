@@ -127,6 +127,7 @@ Tests: `tests/test_cast.py` (CPU, no models) pins the default cast to the record
 | Script | Purpose |
 |---|---|
 | `stage_hf_eval.py` | Stage the private eval dataset (Anuj: "Full set, private") |
+| `publish_hf.py` | Upload the LoRA adapters + configs, or the A6 training set + provenance, to Hugging Face (private) and verify every file by sha256. |
 
 ## Shell scripts
 

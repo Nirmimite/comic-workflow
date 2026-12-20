@@ -1093,3 +1093,21 @@ Plan: `notes/plan-public-release.md`. Codex rated the plan AGREE WITH CHANGES (`
 - **Visual check** (`notes/figures/A5-vs-A6-refs-s42.png`, `-s7.png`; my look, not a blind label): the two are near-identical. At s42, "dragon leans over" has wings with A5 and none with A6.
 - **Reading:** the provenance fix did not help, and Dragon came out lower in both arms on this eval set. Two seeds × 3 scenarios per character cannot say how general that is, and the cause of A5's gain over A4 stays unresolved. Codex round 6 reproduced every number (PASS WITH NITS, nits applied). The cast default stays A5; A5 or A6 is Anuj's call.
 - **Training configs:** paths are now relative. I checked against the mflux source: `data` resolves from the config's folder and `output_path` from the working directory. I verified that the A6 config resolves to `train/data-A6` (350 PNGs) through mflux's own resolver.
+
+## 2026-12-20 — Context r3 through composition; release decisions
+**Anuj's decisions, verbatim:**
+- **A6 vs A5:** asked "What is the difference between A5 and A6?" (answered in chat; the default stays A5).
+- **Hugging Face access:** "I have added the right access." The token now has nirmimite write.
+- **Pick sheets and Panda shrink:** "Go ahead." For a safety check I asked him to confirm the scope; he chose "Yes, all signed off" for the four pick sheets and the shrink sheet, including the p4 override. Recorded in the episode's `art/user-signoff.json`.
+- **72px lettering:** "Fine I believe we can pick this." This is an accepted exception to the 16px preview minimum for this episode.
+- **Unpublished Context dialogue:** "Keep everything" in the public repo.
+- **Pushing:** "Yes, push both" (Nirmimite/comic-workflow public, plus the comic repo's two commits).
+- **Public data on HF:** "What is the issue if we keep the data as public? I think we can keep the data public. I don't see any harm in this. Anyone can use it. That's fine unless or until there is something proprietary or someone can misuse it." I answered with the providers' terms and held the visibility decision for him. All uploads are private until then.
+
+**Context r3:**
+- Codex Visual reviewer passed the artwork stage, 5/5 (`notes/codex-review-context-r3-artwork.json`). It verified the p4 Dragon layer is byte-identical and identically placed, and read the hands as claws.
+- Real render `renders/61fcd46e59071140`, the same hash as the proof.
+- Codex Layout reviewer passed the composition stage, 5/5 (`notes/codex-review-context-r3-composition.json`), with all 9 lines legible at 390px.
+- `pipeline.py check --through composition` passes. Package (publishing) is untouched.
+
+**Hugging Face:** `scripts/publish_hf.py` uploads the LoRAs + configs (`nirmimite/dpvd-lora`) and the A6 training set with provenance (`nirmimite/dpvd-dataset`). Both stay private, and every file is verified by sha256 after upload.

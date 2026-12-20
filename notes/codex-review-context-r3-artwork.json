@@ -1,0 +1,31 @@
+{
+  "artwork": {
+    "status": "pass",
+    "checks": {
+      "actual_images": {
+        "result": "pass",
+        "evidence": "All 13 declared artifacts exist. Each 1024×1024 export matches both its source composite and its recorded SHA-256. The selected --use manifests are held-for-review__layers.json for p1–p3 and r1-1-s101__layers.json for p4. Each puts Panda at 0.85× the r2 scale. Target records show Flux3 Q8 with no LoRA. Selected character records show Flux2-4B Q8 with A5-step0001320.safetensors. The plate paths identify Flux3. Each needs_review list records mandatory pick-sheet review and the loop export. For all four pick sheets and the r3 shrink sheet, including the disclosed p4 override, Anuj said “Go ahead.” and confirmed “Yes, all signed off”."
+      },
+      "identity": {
+        "result": "pass",
+        "evidence": "Panda has complete dark spectacles and a hoodie in all four panels. Dragon has adult proportions, an angular snout, horns, whiskers, and scales, with no wings, clothing, or glasses. In p4 the visible fingertips read as claws on scaled forearms. The r2 and r3 Dragon manifest entries differ in RGBA path and explicit full-coordinate fields, but the RGBA files are byte-identical and the source layer, 0.6083 scale, placement (440, 475), and z-order match. The loop’s “dragon human-like hands” flag is covered by the recorded user signoff."
+      },
+      "acting": {
+        "result": "pass",
+        "evidence": "Panda beams while Dragon listens over his steaming mug in p1. Dragon gives Panda a questioning look over the lowered mug in p2. Panda looks pleased from the beanbag while Dragon looks skeptical in p3. Dragon’s crossed-arm delivery and Panda’s sheepish smile land the p4 reversal. Dragon reads bigger throughout. The episode.json anchors alternate Panda, Dragon, Panda, Dragon. Provenance reports zero balloon or tail overlap for either character in every panel, with speaker tip distances of 0.0097, 0.0135, 0.0101, and 0.0129 panel widths."
+      },
+      "continuity": {
+        "result": "pass",
+        "evidence": "The window and office chair carry through p1–p2, and the rug and beanbag establish the second corner of the same office in p3–p4. Panda keeps the laptop throughout. Dragon’s plain mug is present in p1–p3 and absent when he crosses his arms in p4."
+      },
+      "text_accuracy": {
+        "result": "pass",
+        "evidence": "The four exports contain no lettering, logos, or visible marks on the laptop lids or mugs that read as text. All four lines match story.md in episode.json for render-time lettering. Anuj approved the episode’s 72px exception with “Fine I believe we can pick this.”"
+      }
+    },
+    "unresolved": [],
+    "limitations": [
+      "The older loop logs omit LoRA metadata for the edit step. The recorded operations are layer-only scale edits, and the original target and character generation metadata was verified."
+    ]
+  }
+}

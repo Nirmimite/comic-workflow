@@ -1,4 +1,4 @@
-# Draft: public comic-repo docs change for Stage 4 (NOT applied; needs Anuj's OK)
+# Draft: public comic-repo docs change for Stage 4 (applied as comic repo commit c8454ce; Anuj cleared the push 2026-12-20: "Yes, push both")
 
 Repo: dev-panda-and-vibe-dragon (public). Docs only, no code. Commit with the repo's public noreply identity and no
 co-author trailers (docs/security.md). Push only on Anuj's OK. No model names, paths or private-repo details.
