@@ -69,7 +69,8 @@ def old_eval_prompt(sc, canon, refs, a, build_prompt):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--old-ref", default="d113661")
+    # the pre-refactor commit (d113661 before the 2026-12-20 history rewrite; scripts/ and eval/ unchanged)
+    ap.add_argument("--old-ref", default="4a8ceb5")
     a = ap.parse_args()
     import yaml
     from cast import CAST, Cast
