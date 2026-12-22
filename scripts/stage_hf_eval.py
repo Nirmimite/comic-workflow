@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""Stage the private eval dataset (Anuj: "Full set, private") into a fresh runs/hf-eval-staging-<time>-<random>/ (git-ignored), keeping repo-
+"""Stage the eval dataset (Anuj: "Full set, private"; made public 2026-12-22: "public") into a fresh runs/hf-eval-staging-<time>-<random>/ (git-ignored), keeping repo-
 relative paths so every label's image path resolves inside the dataset.
 
   stage_hf_eval.py            # copy + MANIFEST.jsonl (path, bytes, sha256, why) + size summary
-  stage_hf_eval.py --upload   # then create the PRIVATE dataset repo nirmimite/dpvd-eval and upload the folder
+  stage_hf_eval.py --upload   # then create the dataset repo nirmimite/dpvd-eval (new repos start private) and upload the folder
 
 Contents: label files (notes/figures/*.jsonl; claude-visual vs Anuj's verbatim calls), every image a label points to,
 the loop.jsonl of each labelled run (judge verdicts, prompts) and its start image, blind sheets + blind keys, layer
@@ -14,6 +14,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -22,6 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = None  # a fresh, atomically created folder per invocation (main); never reused (Codex 2026-12-19)
 REPO = "nirmimite/dpvd-eval"
+TEXT = {".json", ".jsonl", ".md", ".txt", ".yaml", ".sh"}
+# absolute checkout paths (any machine, any earlier location of the repo) stripped from staged text records
+LOCAL_PREFIX = re.compile(rb"(?:/Users|/home)/[^\"\s]*?/comic-workflow/")
 
 
 def rel(p):
@@ -98,22 +102,22 @@ def collect():
 
 README = """---
 license: other
-private: true
 tags: [comics, image-editing, evaluation, human-labels]
 ---
-# dpvd-eval (private)
+# dpvd-eval
 
-Evaluation material for local comic generation/editing experiments (Dev Panda & Vibe Dragon). Files keep the paths of
-the private `comic-workflow` repo, so the image path in every label row resolves inside this dataset.
+Evaluation material for local comic generation and editing experiments (*Dev Panda & Vibe Dragon*). Files keep the
+paths of the comic-workflow repo (github.com/Nirmimite/comic-workflow), so the image path in every label row resolves
+inside this dataset. Absolute paths inside JSON records were made repo-relative when staged.
 
-**Why private:** the images come from local models (FLUX.2 klein 4B + a LoRA trained partly on ChatGPT/Gemini/OpenRouter
-teacher images, and FLUX 3 Klein), and `data/refs/` are crops of published comic pages made with ChatGPT. Do not
-publish or use to train competing models.
+**Where the images come from:** local models (FLUX.2 klein 4B + a LoRA trained partly on third-party generator
+outputs, and FLUX 3 Klein); `data/refs/` are crops of the published comics. See the dpvd-dataset repo for the training
+set's per-image provenance; outputs of third-party generators carry their providers' terms.
 
 ## Label provenance
 - `labeller` starting with `claude-visual`: labels by Claude from contact sheets/crops, NOT human labels. Blinding is
   stated per file (several are partial: the labeller had seen some images before).
-- `*-anuj.jsonl`: Anuj's own words, verbatim, at the scope he gave them (sheet-level, not per image).
+- `*-anuj.jsonl`: the author's own words, verbatim, at the scope given (sheet-level, not per image).
 - Judge verdicts (`judge_pass`, loop.jsonl `pass`) come from Qwen3-VL-8B-Instruct-4bit unless a file says otherwise.
 
 ## Layout
@@ -123,7 +127,7 @@ publish or use to train competing models.
   plates and RGBA layer sources (recompose exactly with `iterate.recompose`).
 - `eval/prompts*.yaml`, `eval/results.jsonl`: Stage-0 scenarios and scores. `data/refs/`: reference crops.
 - `scripts/queue_*.sh`: the exact instruction lists and commands.
-- `MANIFEST.jsonl`: path, bytes, sha256, why each file is included.
+- `MANIFEST.jsonl`: path, bytes, sha256 (of the staged file), why each file is included.
 """
 
 
@@ -139,11 +143,17 @@ def main():
     for p, why in sorted(want.items()):
         src, dst = ROOT / p, OUT / p
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-        h = hashlib.sha256(src.read_bytes()).hexdigest()
-        if hashlib.sha256(dst.read_bytes()).hexdigest() != h:  # check the staged bytes, not only the source
-            raise SystemExit(f"staged copy differs from source: {p}")
-        rows.append({"path": p, "bytes": src.stat().st_size, "sha256": h, "why": why})
+        data = src.read_bytes()
+        if src.suffix in TEXT:  # records written with absolute paths become repo-relative
+            data = LOCAL_PREFIX.sub(b"", data)
+        dst.write_bytes(data)
+        shutil.copystat(src, dst)
+        h = hashlib.sha256(data).hexdigest()
+        if hashlib.sha256(dst.read_bytes()).hexdigest() != h:  # check the staged bytes
+            raise SystemExit(f"staged copy differs: {p}")
+        if src.suffix in TEXT and b"/Users/" in data:
+            raise SystemExit(f"absolute home path left in {p}")
+        rows.append({"path": p, "bytes": len(data), "sha256": h, "why": why})
     (OUT / "MANIFEST.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     (OUT / "README.md").write_text(README)
     staged = {str(f.relative_to(OUT)) for f in OUT.rglob("*") if f.is_file()}
@@ -161,11 +171,8 @@ def main():
     if a.upload:
         from huggingface_hub import HfApi
         api = HfApi()
-        api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)
-        info = api.dataset_info(REPO)
-        if not info.private:
-            raise SystemExit(f"{REPO} is not private; refusing to upload")
-        api.upload_large_folder(repo_id=REPO, repo_type="dataset", folder_path=str(OUT), private=True)
+        api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)  # new repos start private
+        api.upload_large_folder(repo_id=REPO, repo_type="dataset", folder_path=str(OUT))  # visibility unchanged
         info = api.dataset_info(REPO, files_metadata=False)
         print("uploaded:", REPO, "private =", info.private, "files =", len(info.siblings))
 

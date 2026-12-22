@@ -1111,3 +1111,20 @@ Plan: `notes/plan-public-release.md`. Codex rated the plan AGREE WITH CHANGES (`
 - `pipeline.py check --through composition` passes. Package (publishing) is untouched.
 
 **Hugging Face:** `scripts/publish_hf.py` uploads the LoRAs + configs (`nirmimite/dpvd-lora`) and the A6 training set with provenance (`nirmimite/dpvd-dataset`). Both stay private, and every file is verified by sha256 after upload.
+
+## 2026-12-22 — Hugging Face repos public; repo moved; test ref by tag
+Anuj's words:
+- "yes, updated (in right way) and commit": the repo moved to the Nirmimite layout and the registry was updated.
+- "public. also fix test broke after the history rewrite": the HF repos go public, and the test gets a durable fix.
+
+**Repo move.** The repo now lives at `~/Projects/Nirmimite/tools/comic-workflow`; the old path is a symlink.
+- `scripts/paths.py` reads an optional, git-ignored `paths.local` for the comic-repo location, so the repo no longer has to sit next to it.
+
+**Test.** `tests/test_cast.py` compared against commit `d113661`, which the history rewrite renamed (`git show` failed).
+- It now resolves the annotated tag `pre-cast-refactor` (commit `4a8ceb5`), and the tag moves with any future rewrite.
+- If the tag is missing (shallow clone) it stops with a hint instead of a traceback. 28/28 pass.
+
+**HF before going public.**
+- 17 edit-loop records in dpvd-eval held absolute checkout paths (79 occurrences). `stage_hf_eval.py` now makes those paths repo-relative as it stages; the manifest records the staged sha256, and the dataset card has public wording.
+- LoRA safetensors metadata holds only the mflux version and model.
+- The LoRA and dataset staging folders were clean, and the Hub file lists match the staged sets exactly.

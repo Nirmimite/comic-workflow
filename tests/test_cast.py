@@ -2,7 +2,7 @@
 """Equivalence tests for the cast refactor (2026-12-19): the pipeline must behave exactly as before for the Dev Panda &
 Vibe Dragon cast, and must not depend on those names for another cast.
 
-  python tests/test_cast.py [--old-ref <git ref>]   (default ref: the last commit before the refactor)
+  python tests/test_cast.py [--old-ref <git ref>]   (default ref: tag pre-cast-refactor, the last commit before the refactor)
 
 1. Literals: every string the cast generates equals the constants the scripts used before.
 2. Old vs new code on recorded inputs: the pre-refactor modules are read from git (`--old-ref`) and run side by side
@@ -69,9 +69,13 @@ def old_eval_prompt(sc, canon, refs, a, build_prompt):
 
 def main():
     ap = argparse.ArgumentParser()
-    # the pre-refactor commit (d113661 before the 2026-12-20 history rewrite; scripts/ and eval/ unchanged)
-    ap.add_argument("--old-ref", default="4a8ceb5")
+    # the last commit before the refactor, by tag: a commit id changes when history is rewritten, the tag moves with it
+    ap.add_argument("--old-ref", default="pre-cast-refactor")
     a = ap.parse_args()
+    if subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{a.old_ref}^{{commit}}"], cwd=ROOT,
+                      capture_output=True).returncode != 0:
+        raise SystemExit(f"git ref {a.old_ref!r} not found: run `git fetch --tags` (a shallow clone lacks it), "
+                         "or pass --old-ref <commit before the cast refactor>")
     import yaml
     from cast import CAST, Cast
     tmp = tempfile.mkdtemp()
