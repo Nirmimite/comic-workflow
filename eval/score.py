@@ -15,12 +15,14 @@ Per image (eval/prompts.yaml scenario + seed):
                      scenario text only (not the shared canon/style boilerplate, which would swamp the 77-token window
                      and is the same for every image). Measures prompt adherence: did it draw the teapot, the pose.
 
-Writes runs/<id>/scores.jsonl, runs/<id>/scores_summary.json, appends eval/results.jsonl,
+Writes runs/<id>/scores.jsonl, runs/<id>/scores_summary.json, rebuilds eval/results.jsonl (under runs/.score.lock),
 and logs to the Trackio project `dpvd-scores` (one Trackio run per generation run).
 Human judgement (canon checklist, acceptance) is recorded separately in eval/ratings.jsonl.
 """
 import argparse
+import fcntl
 import json
+import os
 import statistics as st
 from functools import lru_cache
 from pathlib import Path
@@ -141,6 +143,12 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
+def _atomic_write(path: Path, text: str):
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
 def score_run(run: Path, scen_by_id: dict, log_trackio: bool):
     out = run / "out"
     # each image is scored against the scenario file it was generated from: its sidecar's eval_file (gen_batch --eval)
@@ -162,12 +170,16 @@ def score_run(run: Path, scen_by_id: dict, log_trackio: bool):
         print(f"skip {run.name}: no scored outputs")
         return False
     rows = [score_image(p, s) for p, s in pairs]
-    (run / "scores.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     summ = {"run_id": run.name, **summarize(rows)}
-    (run / "scores_summary.json").write_text(json.dumps(summ, indent=2))
-    # Rebuild (not append) so re-scoring never duplicates rows.
-    allsum = sorted((ROOT / "runs").glob("*/scores_summary.json"))
-    (ROOT / "eval/results.jsonl").write_text("".join(json.dumps(json.loads(x.read_text())) + "\n" for x in allsum))
+    # One scorer at a time publishes: per-run files are replaced atomically and the shared index is rebuilt (not
+    # appended, so re-scoring never duplicates rows) under an exclusive lock (Codex 2026-12-23).
+    (ROOT / "runs").mkdir(exist_ok=True)
+    with open(ROOT / "runs" / ".score.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _atomic_write(run / "scores.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
+        _atomic_write(run / "scores_summary.json", json.dumps(summ, indent=2))
+        allsum = sorted((ROOT / "runs").glob("*/scores_summary.json"))
+        _atomic_write(ROOT / "eval/results.jsonl", "".join(json.dumps(json.loads(x.read_text())) + "\n" for x in allsum))
     print(json.dumps(summ))
     if log_trackio:
         import trackio

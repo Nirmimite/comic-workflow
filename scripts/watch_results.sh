@@ -6,6 +6,7 @@ PY=${DPVD_PYTHON:-$HOME/.venvs/comic-workflow/bin/python}
 while true; do
   for s in runs/2026*/summary.json(N); do
     r=${s:h}
+    [[ $r == *-paper-* ]] && continue   # paper-seeds runs are scored and gated by queue_paper_seeds.sh
     [[ -d $r/out && ! -f $r/scores_summary.json ]] || continue
     [[ -n $(/bin/ls $r/out/*.json 2>/dev/null) ]] || continue
     echo "$(date '+%H:%M:%S') scoring $r"
