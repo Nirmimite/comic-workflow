@@ -26,6 +26,8 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
 \*measured under 13 GB swap. Qwen: right identity, wrong rendering density (tone 0.735), too heavy. 9B dropped (Anuj).
 - References carry identity but anchor the viewpoint to their own 3/4 views (rear, profile, strong expressions fail).
 
+FLUX 3 q8 refs + bbox, 3-seed duo run `20261213-100027-flux3-q8-refs-bbox-duo10-3seeds` (30 images): median 84.7 s/image, MLX peak 11.33 GB, host swap peak 5.93 GB (from its `scores_summary.json` / `summary.json`; recorded 2026-12-23 for the report).
+
 ## Stage 2: dataset (journal 2026-12-13)
 - Comic crops: 43 (28 from published episodes, 15 from the seamless/apologise drafts); 22 Panda + 13 Dragon + 8
   two-shots; text removed by a FLUX 3 edit (2 edit defects).

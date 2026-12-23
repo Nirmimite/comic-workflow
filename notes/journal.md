@@ -1180,3 +1180,9 @@ His answers ("yes / yes / yes (same as the prev paper)") covered three things:
   - Also added the queue log, the analysis and the determinism checks.
   - `stage_hf_eval.py` now cleans `.log` files too, and refuses any home path in any file that is not a PNG. The first staging still had local paths in the queue log; the scan caught them before upload.
   - 3,405 files are on the Hub, with sha256 checked against the LFS records. The dataset is public, and the new files load without a login.
+
+## 2026-12-23 (night): blind-label tool, report figures, first full draft
+
+- **Blind labels for Anuj** (`scripts/blind_label_server.py`, http://127.0.0.1:8767/): 8 (scenario, seed) cells (2 Panda, 2 Dragon, 4 two-shots; RNG seed 20261223) x the 8 sweep arms = 64 images under blind ids. Overall usable / fix / reject plus canon checks. Labels go to `notes/figures/paper-blind-anuj.jsonl` (labeller "anuj"). The key stays in `runs/paper-blind/` (not in git). `scripts/blind_label_score.py` unblinds and tallies afterwards. No labels yet.
+- **Figures** (`scripts/paper_figures.py`): `paper-fig-deltas.{pdf,png}` plots paired mean identity differences with seed-bootstrap CIs on a shared x-scale (palette validated). `paper-fig-arms.png` is 4 scenarios x 5 arms at seed 1, fixed before viewing. At that seed, no-LoRA short and A4 draw Dragon wings, the long prompt puts the Dragon in a hoodie, and A6's two-shot Dragon has Panda ears, patches and spectacles (claude-visual).
+- **Draft** in the private paper repo. All 16 arXiv citations checked against their abs pages; model and software entries checked via the HF and GitHub APIs. Codex reviews: r1 FAIL (10 changes), r2 FAIL (6), r3 FAIL (3), r4: every manuscript change confirmed. The only open item is that the FLUX 3 bbox peaks (findings.md, this commit) must be public, which needs a push.
