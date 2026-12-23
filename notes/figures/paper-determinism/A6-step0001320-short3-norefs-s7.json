@@ -1,0 +1,236 @@
+{
+  "summary": {
+    "old": "20261220-003542-A6-step0001320-flux2-4b-q8-short3-norefs",
+    "new": "20261223-103456-paper-A6-step0001320-short3-norefs-s7",
+    "shared": 32,
+    "identical": 32,
+    "max_abs_max": 0,
+    "mean_abs_max": 0.0
+  },
+  "rows": [
+    {
+      "image": "e01-dragon-pouring-tea__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e01-dragon-pouring-tea__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e02-dragon-rear-server-rack__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e02-dragon-rear-server-rack__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e03-dragon-surprised-closeup__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e03-dragon-surprised-closeup__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e04-panda-phone-profile__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e04-panda-phone-profile__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e05-panda-whiteboard-fullbody__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e05-panda-whiteboard-fullbody__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e06-panda-yawning-mug__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e06-panda-yawning-mug__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e07-duo-side-by-side-desk__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e07-duo-side-by-side-desk__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e08-duo-dragon-left-shoulder-pat__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e08-duo-dragon-left-shoulder-pat__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e09-duo-panda-behind-dragon__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e09-duo-panda-behind-dragon__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e10-duo-walking-fullbody__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e10-duo-walking-fullbody__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e11-duo-dragon-left-hands-laptop__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e11-duo-dragon-left-hands-laptop__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e12-duo-dragon-leans-over-panda__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e12-duo-dragon-leans-over-panda__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e13-duo-dragon-right-foreground-large__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e13-duo-dragon-right-foreground-large__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e14-duo-dragon-left-seated-panda-pointing__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e14-duo-dragon-left-seated-panda-pointing__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e15-duo-panda-asleep-dragon-mug__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e15-duo-panda-asleep-dragon-mug__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e16-duo-back-to-back__s42.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    },
+    {
+      "image": "e16-duo-back-to-back__s7.png",
+      "identical": true,
+      "max_abs": 0,
+      "mean_abs": 0.0,
+      "px_differ": 0.0
+    }
+  ]
+}

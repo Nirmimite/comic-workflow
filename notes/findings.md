@@ -57,6 +57,23 @@ Labels marked "mine" are claude-visual labels, not Anuj's. Anuj's own calls are 
   about unchanged; Dragon lower in both arms (single margin about -0.03 paired, A6 better on 1-2/6; two-shot Dragon
   margin 0.30 -> 0.23); visually near-identical, and the s42 "leans over" wings are gone. Two seeds cannot say how
   general the Dragon drop is; the cause of A5's gain over A4 stays unresolved. The default stays A5.
+- **7-seed sweep (2026-12-23, `notes/figures/paper-seeds.md`; 112 images per arm, all regenerated; seeds 7/42
+  reproduced 128/128 byte-identical).** Exploratory (about 70 comparisons); seed agreement in brackets.
+  | arm (short3 unless noted) | single | Panda | Dragon | duo Panda | duo Dragon | placement | tone |
+  |---|---|---|---|---|---|---|---|
+  | A4 refs | 0.333 | 0.315 | 0.376 | 0.267 | 0.330 | 70/70 | 0.489 |
+  | A5 refs | 0.339 | 0.311 | 0.400 | 0.263 | 0.306 | 70/70 | 0.519 |
+  | A6 refs | 0.331 | 0.307 | 0.385 | 0.258 | 0.263 | 65/70 | 0.533 |
+  | A4 no refs | 0.300 | 0.264 | 0.344 | 0.273 | 0.310 | 70/70 | 0.633 |
+  | A5 no refs | 0.337 | 0.280 | 0.401 | 0.242 | 0.311 | 70/70 | 0.670 |
+  | A6 no refs | 0.302 | 0.279 | 0.373 | 0.256 | 0.237 | 66/70 | 0.712 |
+  | no LoRA, refs | 0.326 | 0.318 | 0.333 | 0.268 | 0.302 | 70/70 | 0.501 |
+  | no LoRA, refs, long prompt | 0.297 | 0.277 | 0.363 | 0.254 | 0.257 | 52/70 | 0.809 |
+  - Short vs long prompt (no LoRA): placement 52/70 → 70/70, tone 0.809 → 0.501 [7/7 each].
+  - A5 vs refs-only (same prompt): Dragon singles +0.074 [7/7]; Panda about unchanged (intervals span zero).
+  - A5 vs A4: A5 better on singles (+0.035 no refs [7/7]); A4 better on two-shot identity (Dragon, refs −0.034 [0/7
+    for A5]). The 2-seed "A5 best identity" holds for singles only.
+  - A6: two-shot Dragon lower than A5 and A4 [7/7 each], placement 65–66/70.
 - Runs B (separate LoRAs) and C (MOSS, cloud) were not run: FLUX 3 + bboxes solved two-shot placement instead.
 - LoRAs A0–A5 + configs: private HF repo `nirmimite/dpvd-lora`.
 

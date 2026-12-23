@@ -1128,3 +1128,55 @@ Anuj's words:
 - 17 edit-loop records in dpvd-eval held absolute checkout paths (79 occurrences). `stage_hf_eval.py` now makes those paths repo-relative as it stages; the manifest records the staged sha256, and the dataset card has public wording.
 - LoRA safetensors metadata holds only the mflux version and model.
 - The LoRA and dataset staging folders were clean, and the Hub file lists match the staged sets exactly.
+
+## 2026-12-23 — Paper prep: 7-seed sweep of the LoRA comparison
+Anuj asked whether the work is worth an arXiv paper, then: "yes, start the outline and run the extra seeds".
+- **Outline:** kept with the report draft in a separate private repo (with its claims audit and venue notes).
+- **Plan review:** Codex FAILed the sweep plan three times (no pixel check before pooling old seeds; partial runs could
+  pass; run dir inferred; watcher/queue scorer race; unhashed `data/coverage.yaml`), then PASS WITH NITS
+  (`notes/codex-review-paper-seeds-plan*.md`). Fixes: every arm regenerated fresh with all 7 seeds (no pooling); exact
+  completeness gate (`scripts/check_paper_run.py`); run dir taken from run.py's own output; input sha256 manifest in
+  `runs/queue-paper-seeds.log`; `eval/score.py` writes atomically under `runs/.score.lock`; the watcher skips paper runs.
+- **Sweep** (`scripts/queue_paper_seeds.sh`, Trackio project dpvd-paper): 8 arms × 16 scenarios × seeds 1 2 3 4 5 7 42
+  = 896 images, 06:34–17:26, every run 112/112 on the first attempt. 33–55 s/img (refs runs 61–78 min, no-refs runs
+  96–103 min) under 14–21 GB swap; the 26 s/img estimate assumed less memory pressure.
+- **Determinism:** fresh seeds 7/42 vs the 2026-12-14 (A5) and 2026-12-20 (A6) images: 128/128 byte-identical
+  (`notes/figures/paper-determinism/`).
+- **Results** (`notes/figures/paper-seeds.md`; DINOv2 margins, my scorer, not human labels; exploratory, ~70
+  comparisons, effect sizes and seed agreement rather than p-values). Codex recomputed the key numbers independently:
+  PASS WITH NITS (`notes/codex-review-paper-seeds-results.md`; nits applied: wins/losses/ties shown, exploratory note).
+  - Prompt format, no LoRA, refs: short vs long prompt lifts two-shot placement 52/70 → 70/70 and brings tone much
+    closer to the style refs (0.809 → 0.501), both on 7/7 seeds.
+  - LoRA vs refs-only at the same short prompt: A5's clearest gain is Dragon singles (+0.074, 7/7); duo Dragon +0.024
+    (6/7); Panda shifts slightly down (−0.005 singles, −0.008 duos; intervals span zero). The refs already carry Panda.
+  - A5 vs A4 is a trade-off, not a win: A5 higher on singles (+0.020 refs 5/7; +0.035 no refs 7/7); A4 higher on
+    two-shot identity for both characters in both settings, Dragon on 7/7 seeds (refs −0.034). Both place 70/70.
+    The 2-seed claim "A5 best identity" holds for singles only.
+  - A6 is lower than both A5 and A4 on two-shot Dragon identity on 7/7 seeds (vs A5: −0.050 refs, −0.086 no refs),
+    and places 65/70 (refs) / 66/70 (no refs) vs 70/70. The 2-seed A6 conclusion stands, now with seed agreement.
+- **Reading for production:** A5 stays the default for single-character panels; two-shots use FLUX 3 + bboxes anyway.
+  If a 4B two-shot is ever needed, A4 scored better there. No default changed (Anuj's call).
+
+## 2026-12-23 (evening) — venue, claims audit, eval release update
+Anuj: arXiv's endorsement requirement is a blocker, so the report goes to SSRN, as his previous paper did; he asked me to check the format and to verify the claims.
+His answers ("yes / yes / yes (same as the prev paper)") covered three things:
+- a separate private repo for the paper;
+- fixing the Hugging Face card and uploading the sweep;
+- the same author block and declarations as before.
+
+- **Venue:** SSRN takes one PDF with no template, so the existing LaTeX layout works. Material use of generative AI must be disclosed in the PDF and with the abstract.
+- **Claims audit:**
+  - Codex needed four rounds to clear it (FAIL, FAIL, FAIL, then PASS WITH NITS).
+  - Corrected, with their conditions:
+    - training memory: system memory plus swap, not training memory;
+    - generation time: medians per arm;
+    - cost: $3.97 for images plus $0.15 for the audit, $4.12 in all;
+    - the layered-move headline: 7/9 at first, 9/9 after one fix, blend 0/9 instructions;
+    - the gate numbers: judge plus DINO guards.
+  - Every image rating in this repo is Claude's (`labeller: claude-visual`), including the files named `*-human.jsonl`. Human records are the author's dataset approvals, sign-offs and sheet-level remarks.
+- **dpvd-eval on Hugging Face** (Codex PASS WITH NITS before upload, `notes/codex-review-hf-eval-sweep.md`):
+  - The card tag `human-labels` is now `ai-labels`.
+  - Added the 8 sweep runs: images, sidecars, scores and summaries, but no configs or stdout.
+  - Also added the queue log, the analysis and the determinism checks.
+  - `stage_hf_eval.py` now cleans `.log` files too, and refuses any home path in any file that is not a PNG. The first staging still had local paths in the queue log; the scan caught them before upload.
+  - 3,405 files are on the Hub, with sha256 checked against the LFS records. The dataset is public, and the new files load without a login.

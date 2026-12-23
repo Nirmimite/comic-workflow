@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = None  # a fresh, atomically created folder per invocation (main); never reused (Codex 2026-12-19)
 REPO = "nirmimite/dpvd-eval"
-TEXT = {".json", ".jsonl", ".md", ".txt", ".yaml", ".sh"}
+TEXT = {".json", ".jsonl", ".md", ".txt", ".yaml", ".sh", ".log"}
 # absolute checkout paths (any machine, any earlier location of the repo) stripped from staged text records
 LOCAL_PREFIX = re.compile(rb"(?:/Users|/home)/[^\"\s]*?/comic-workflow/")
 
@@ -91,6 +91,16 @@ def collect():
         walk_paths(json.load(open(f)), "layer manifest reference")
     for f in glob.glob(str(ROOT / "runs/layers/**/held-for-review*.png"), recursive=True):
         add(f, "held-for-review image")
+    # 7-seed LoRA sweep (2026-12-23, scripts/queue_paper_seeds.sh): every image + sidecar, scores and run summary.
+    # config.json and stdout.log stay out (machine paths and environment details); the queue log is sanitized below.
+    for d in sorted(glob.glob(str(ROOT / "runs/*-paper-*-s7"))):
+        for f in sorted(glob.glob(f"{d}/out/*__s*.png")) + sorted(glob.glob(f"{d}/out/*__s*.json")):
+            add(f, "7-seed sweep output")
+        for name in ("scores.jsonl", "scores_summary.json", "summary.json"):
+            add(f"{d}/{name}", "7-seed sweep scores / summary")
+    add(ROOT / "runs/queue-paper-seeds.log", "7-seed sweep queue log")
+    for f in [str(ROOT / "notes/figures/paper-seeds.json")] + glob.glob(str(ROOT / "notes/figures/paper-determinism/*.json")):
+        add(f, "7-seed sweep analysis / determinism check")
     for f in ("eval/prompts.yaml", "eval/prompts.v1.yaml", "eval/results.jsonl"):
         add(ROOT / f, "eval prompts / scores")
     for f in glob.glob(str(ROOT / "data/refs/*.png")):
@@ -102,7 +112,7 @@ def collect():
 
 README = """---
 license: other
-tags: [comics, image-editing, evaluation, human-labels]
+tags: [comics, image-editing, evaluation, ai-labels]
 ---
 # dpvd-eval
 
@@ -126,6 +136,11 @@ set's per-image provenance; outputs of third-party generators carry their provid
 - `runs/layers/`: layered-panel experiments: blind sheets + `blind-key.json`, `*__layers.json` manifests with their
   plates and RGBA layer sources (recompose exactly with `iterate.recompose`).
 - `eval/prompts*.yaml`, `eval/results.jsonl`: Stage-0 scenarios and scores. `data/refs/`: reference crops.
+- `runs/*-paper-*-s7/`: the 7-seed LoRA sweep (A4/A5/A6 with and without references, and two no-LoRA controls;
+  16 scenarios x seeds 1 2 3 4 5 7 42 = 112 images per run): images, sidecars (prompt, seed, model, LoRA, timing),
+  `scores.jsonl`, `scores_summary.json`, `summary.json` (wall time, memory peaks). Analysis:
+  `notes/figures/paper-seeds.{md,json}`; rerun check: `notes/figures/paper-determinism/`; queue log with input
+  sha256s: `runs/queue-paper-seeds.log`. Scores are automatic (DINOv2/CLIP/Lab), not labels.
 - `scripts/queue_*.sh`: the exact instruction lists and commands.
 - `MANIFEST.jsonl`: path, bytes, sha256 (of the staged file), why each file is included.
 """
@@ -151,7 +166,7 @@ def main():
         h = hashlib.sha256(data).hexdigest()
         if hashlib.sha256(dst.read_bytes()).hexdigest() != h:  # check the staged bytes
             raise SystemExit(f"staged copy differs: {p}")
-        if src.suffix in TEXT and b"/Users/" in data:
+        if src.suffix != ".png" and (b"/Users/" in data or b"/home/" in data):  # every non-image file, not just TEXT
             raise SystemExit(f"absolute home path left in {p}")
         rows.append({"path": p, "bytes": len(data), "sha256": h, "why": why})
     (OUT / "MANIFEST.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
