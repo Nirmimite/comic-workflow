@@ -11,6 +11,11 @@ character reference crops.
 
 Labels: one row per change, appended to notes/figures/paper-blind-anuj.jsonl with labeller "anuj" (the last row per
 blind id wins). The key (runs/paper-blind/blind-key.json) is only read by scripts/blind_label_score.py afterwards.
+
+Review mode (2026-12-24, Anuj's choice: "i suggest you label, i review and audit and finalize"): Claude's blind
+claude-visual labels (notes/figures/paper-blind-claude.jsonl) are shown pre-filled, marked as Claude's, wherever Anuj
+has no label yet. Nothing is saved for Anuj until he acts (A accepts as shown, or any change). Each saved row records
+reviewed_from = "claude-visual" and agrees_with_claude (overall and checks identical). Still blind to the arm.
 """
 import argparse
 import datetime as dt
@@ -34,6 +39,7 @@ OUT = ROOT / "runs/paper-blind"
 KEY = OUT / "blind-key.json"
 ITEMS = OUT / "items.json"  # what the page shows: blind id, file, scenario text, character kind; no arm
 LABELS = ROOT / "notes/figures/paper-blind-anuj.jsonl"
+CLAUDE = ROOT / "notes/figures/paper-blind-claude.jsonl"
 ARM_RE = re.compile(r"-paper-(.+)-s7$")
 RNG_SEED = 20261223
 CHECKS = {
@@ -90,7 +96,7 @@ button.on{outline:3px solid #333}
 .u.on{background:#e8f5e9}.f.on{background:#fff3e0}.x.on{background:#ffebee}
 label{display:block;margin:3px 0}.mut{color:var(--mut);font-size:13px}#txt{max-width:900px;margin:8px 0}
 </style>
-<div id=main><div id=hdr class=mut></div><div id=txt></div><img id=im><div class=mut>Keys: U usable · F needs a fix · X reject · J/→ next · K/← previous</div></div>
+<div id=main><div id=hdr class=mut></div><div id=src style="margin:4px 0;font-weight:600"></div><div id=txt></div><img id=im><div class=mut>Keys: A accept Claude's label · U usable · F needs a fix · X reject · J/→ next · K/← previous</div></div>
 <div id=side>
 <b>Overall</b><div><button class=u data-v=usable>U usable as is</button><button class=f data-v=fix>F needs a fix</button><button class=x data-v=reject>X reject</button></div>
 <b>Checks</b> <span class=mut>(tick what is right)</span><div id=checks></div>
@@ -98,41 +104,48 @@ label{display:block;margin:3px 0}.mut{color:var(--mut);font-size:13px}#txt{max-w
 <p class=mut>Saved on every change. Reference crops (canon):</p><div id=refs></div>
 </div>
 <script>
-let items=[],labels={},i=0;
+let items=[],labels={},sugg={},i=0;
 const CHECKS=__CHECKS__;
-async function load(){items=await (await fetch('/api/items')).json();labels=await (await fetch('/api/labels')).json();
+async function load(){items=await (await fetch('/api/items')).json();labels=await (await fetch('/api/labels')).json();sugg=await (await fetch('/api/claude')).json();
  document.getElementById('refs').innerHTML=(await (await fetch('/api/refs')).json()).map(r=>`<img src="/ref/${r}" title="${r}">`).join('');
  i=items.findIndex(t=>!labels[t.id]||!labels[t.id].overall);if(i<0)i=0;show()}
 function checksFor(t){return (t.char=='duo'?[...CHECKS.panda,...CHECKS.dragon,...CHECKS.duo]:CHECKS[t.char]).concat(CHECKS.all)}
-function show(){const t=items[i],l=labels[t.id]||{};
- document.getElementById('hdr').textContent=`${t.id} · ${i+1}/${items.length} · labelled ${Object.values(labels).filter(x=>x.overall).length}`;
+function cur(t){return labels[t.id]&&labels[t.id].overall?labels[t.id]:(sugg[t.id]||{})}
+function show(){const t=items[i],mine=labels[t.id]&&labels[t.id].overall,l=cur(t);
+ const s=document.getElementById('src');
+ if(mine){s.textContent='Your label'+(labels[t.id].agrees_with_claude===false?' (changed from Claude’s)':'');s.style.color='#2e7d32'}
+ else if(sugg[t.id]){s.textContent='Claude’s label (AI, not yet reviewed): press A to accept, or change it';s.style.color='#b26a00'}
+ else{s.textContent='';}
+ document.getElementById('hdr').textContent=`${t.id} · ${i+1}/${items.length} · reviewed by you ${Object.values(labels).filter(x=>x.overall).length}/${items.length}`;
  document.getElementById('txt').textContent='Scenario: '+t.text;
  document.getElementById('im').src='/'+t.file;
  document.querySelectorAll('button[data-v]').forEach(b=>b.classList.toggle('on',l.overall==b.dataset.v));
  document.getElementById('checks').innerHTML=checksFor(t).map(c=>`<label><input type=checkbox data-c="${c}" ${(l.checks||{})[c]?'checked':''}> ${c}</label>`).join('');
  document.querySelectorAll('#checks input').forEach(x=>x.onchange=save);
  document.getElementById('note').value=l.note||''}
-async function save(overall){const t=items[i],l=labels[t.id]||{};
+async function save(overall){const t=items[i],l=Object.assign({},cur(t));
  if(typeof overall=='string')l.overall=overall;
  l.checks={};document.querySelectorAll('#checks input').forEach(x=>l.checks[x.dataset.c]=x.checked);
  l.note=document.getElementById('note').value;labels[t.id]=l;
- await fetch('/api/label',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:t.id,...l})});show()}
+ const r=await (await fetch('/api/label',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:t.id,overall:l.overall,checks:l.checks,note:l.note})})).json();
+ l.agrees_with_claude=r.agrees_with_claude;labels[t.id]=l;show()}
 document.querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>save(b.dataset.v));
 document.getElementById('note').onchange=()=>save();
 document.onkeydown=e=>{if(e.target.tagName=='TEXTAREA')return;const k=e.key.toLowerCase();
- if(k=='u')save('usable');else if(k=='f')save('fix');else if(k=='x')save('reject');
+ if(k=='a'&&cur(items[i]).overall)save();else if(k=='u')save('usable');else if(k=='f')save('fix');else if(k=='x')save('reject');
  else if(k=='j'||k=='arrowright'){i=Math.min(items.length-1,i+1);show()}else if(k=='k'||k=='arrowleft'){i=Math.max(0,i-1);show()}};
 load();
 </script>"""
 
 
-def latest_labels():
+def latest_labels(path=None):
+    path = path or LABELS  # resolved at call time (a default bound at definition time ignored overrides in tests)
     out = {}
-    if LABELS.is_file():
-        for line in LABELS.read_text().splitlines():
+    if path.is_file():
+        for line in path.read_text().splitlines():
             if line.strip():
                 r = json.loads(line)
-                out[r["id"]] = {k: r.get(k) for k in ("overall", "checks", "note")}
+                out[r["id"]] = {k: r.get(k) for k in ("overall", "checks", "note", "agrees_with_claude")}
     return out
 
 
@@ -156,6 +169,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(ITEMS.read_text())
         if path == "/api/labels":
             return self._send(json.dumps(latest_labels()))
+        if path == "/api/claude":
+            return self._send(json.dumps(latest_labels(CLAUDE)))
         if path == "/api/refs":
             return self._send(json.dumps([f"{x}.png" for c in CAST.ids for x in CAST.refs[c][:2]]))
         if path.startswith("/img/") and re.fullmatch(r"/img/b\d\d\.png", path):
@@ -175,9 +190,13 @@ class H(BaseHTTPRequestHandler):
             return self._send('{"error":"bad label"}', code=400)
         row = {"id": r["id"], "overall": r.get("overall"), "checks": r.get("checks") or {}, "note": (r.get("note") or "")[:500],
                "labeller": "anuj", "blind": True, "at": dt.datetime.now().isoformat(timespec="seconds")}
+        c = latest_labels(CLAUDE).get(r["id"])
+        if c:
+            row["reviewed_from"] = "claude-visual"
+            row["agrees_with_claude"] = c["overall"] == row["overall"] and (c["checks"] or {}) == row["checks"]
         with open(LABELS, "a") as f:
             f.write(json.dumps(row) + "\n")
-        self._send('{"ok":true}')
+        self._send(json.dumps({"ok": True, "agrees_with_claude": row.get("agrees_with_claude")}))
 
 
 def main():
