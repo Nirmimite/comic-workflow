@@ -1205,3 +1205,10 @@ His answers ("yes / yes / yes (same as the prev paper)") covered three things:
 ## 2026-12-24 (late): 007 A/B remark
 
 - Anuj reviewed `runs/007-blind/blind-ab.png` (published original vs the local redo, sides randomised 2026-12-18) and wrote: "looks fine, the background options are more natural (in terms of angle and placement) in the gpt genrated images". He named the GPT side, so this is a non-blind overall remark, not per-panel picks. The key (`blind-key.json`) was not opened. The paper reports it that way (Production use).
+
+## 2026-12-24 (late): licences and the FLUX 3 terms
+
+- The FLUX Kommunity License of FLUX 3 Image Klein (pinned at commit 3b767ff9) section 4(b) prohibits using the model, its derivatives, or their outputs to improve another AI model with a similar function, including for non-commercial training. Every dpvd adapter (A0-A6) fine-tunes FLUX.2 klein 4B on FLUX 3-processed images (the 40 text-removed comic crops in all runs; 61 of 270 images in A6). Codex also notes that section 1(a)(iii) could classify the adapters as FLUX 3 derivatives, which would bring the section 3 notice duties; this is left open.
+- Options given: (a) keep the LoRA public and disclose, (b) ask BFL, (c) retrain without FLUX 3 images. Anuj: "a".
+- Cards drafted (scripts/publish_hf.py, scripts/stage_hf_eval.py) with CC BY-NC 4.0 as a **proposal pending Anuj's approval** for his licensable contributions; configs and scripts Apache-2.0; per-source provider terms; the character sentence; the FLUX 3 disclosure. Codex licences r1 FAIL, r2 FAIL, r3 PASS WITH NITS (nit applied). Nothing uploaded.
+- Anuj: "the paper can also be on HF i think". HF Papers only lists arXiv papers; the options are to add the PDF to a repo, or link the SSRN page from the cards once it is live.
