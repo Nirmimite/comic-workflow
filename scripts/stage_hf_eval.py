@@ -83,7 +83,8 @@ def collect():
                 if e.get("event") in ("start", "config"):
                     walk_paths(e, "start / config reference")
     for pat in ("runs/layers/**/blind-key.json", "runs/layers/**/blind*.png", "runs/layers/**/*-sheet*.png",
-                "runs/layers/**/*unblinded.png"):
+                "runs/layers/**/*unblinded.png", "runs/paper-blind/blind-key.json", "runs/paper-blind/items.json",
+                "runs/paper-blind/img/*.png"):
         for f in glob.glob(str(ROOT / pat), recursive=True):
             add(f, "blind sheet / key")
     for f in glob.glob(str(ROOT / "runs/layers/**/*__layers.json"), recursive=True):
@@ -122,12 +123,15 @@ inside this dataset. Absolute paths inside JSON records were made repo-relative 
 
 **Where the images come from:** local models (FLUX.2 klein 4B + a LoRA trained partly on third-party generator
 outputs, and FLUX 3 Klein); `data/refs/` are crops of the published comics. See the dpvd-dataset repo for the training
-set's per-image provenance; outputs of third-party generators carry their providers' terms.
+set's per-image provenance manifest; consult each source's provider terms.
 
 ## Label provenance
 - `labeller` starting with `claude-visual`: labels by Claude from contact sheets/crops, NOT human labels. Blinding is
   stated per file (several are partial: the labeller had seen some images before).
-- `*-anuj.jsonl`: the author's own words, verbatim, at the scope given (sheet-level, not per image).
+- `*-anuj.jsonl`: the author's own words, verbatim, at the scope given (sheet-level, not per image), except
+  `paper-blind-anuj.jsonl`: the author's per-image blind labels of 64 sweep images (10 initial verdicts
+  recorded before Claude's labels existed, with later check edits on three of those images; 54 reviewed starting from Claude's `paper-blind-claude.jsonl`; provenance per row and in
+  `paper-blind-results.md`; blind ids map to sweep images through `runs/paper-blind/blind-key.json`).
 - Judge verdicts (`judge_pass`, loop.jsonl `pass`) come from Qwen3-VL-8B-Instruct-4bit unless a file says otherwise.
 
 ## Layout
@@ -143,6 +147,18 @@ set's per-image provenance; outputs of third-party generators carry their provid
   sha256s: `runs/queue-paper-seeds.log`. Scores are automatic (DINOv2/CLIP/Lab), not labels.
 - `scripts/queue_*.sh`: the exact instruction lists and commands.
 - `MANIFEST.jsonl`: path, bytes, sha256 (of the staged file), why each file is included.
+
+## Licence and terms
+- **Proposed licence** for the author's licensable contributions (labels, scores, notes and records): CC BY-NC 4.0,
+  pending author approval. Scripts are Apache-2.0 in the comic-workflow repo.
+- **Image sources.** Consult the applicable provider terms for each image source. FLUX 3 Image Klein outputs
+  (two-shots, background plates) are covered by its FLUX Kommunity License. Section 4(a) of its FLUX Kommunity License (https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/3b767ff9b5261d71645e2ec49d87d298d955238d/LICENSE.md) restricts commercial or production use of data produced
+  by the model, subject to the Qualifying User exception in section 2(a) and the conditions in section 2(e). Section
+  4(b) prohibits using the model, its derivatives, or their outputs or results to improve another AI model that
+  performs any function similar to a FLUX Model or derivative; this also applies to non-commercial training.
+  FLUX.2 klein 4B outputs come from an Apache-2.0 model, run with or without a dpvd LoRA (see its card).
+- **Characters.** Dev Panda and Vibe Dragon are the author's characters. Any separate character permissions must be obtained from the
+  relevant rights holder. Not legal advice.
 """
 
 

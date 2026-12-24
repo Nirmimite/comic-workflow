@@ -5,7 +5,7 @@
   publish_hf.py dataset [--repo nirmimite/dpvd-dataset]  # train/data-A6 (png + txt) + provenance + build log + card
 
 Repos are created PRIVATE and stay private: this script never changes visibility (do that on the Hub, as a decision).
-The cards state each image's origin and that third-party generator outputs carry their providers' terms
+The cards state each image's origin and point to the applicable provider terms per image source
 (data/train-manifests/train-data-A6-provenance.jsonl). The HF token comes from the logged-in CLI; it is never read here.
 """
 import argparse
@@ -36,9 +36,28 @@ Code, guide and every result: the comic-workflow repo (docs/GUIDE.md).
 Use with the distilled FLUX.2 klein 4B in edit mode with 2 reference crops and a short caption-style prompt, e.g.
 `dpvdstyle, vbdrgn wingless dragon, three-quarter view, arms crossed, no text, no speech bubbles, no logos`.
 
-**Training data provenance.** 270 images (350 with repeats): 40 crops of the published comics, 21 local FLUX 3 images,
+**A6 training data provenance.** 270 images (350 with repeats): 40 comic crops (26 from published episodes and 14 from drafts), 21 local FLUX 3 images,
 and 209 images from third-party generators via OpenRouter (Hunyuan 105, Nano Banana 3 95, FLUX 3.1 5, Seedream 4),
-each approved by hand. Those outputs carry their providers' terms. Per-image origin: the dpvd-dataset repo.
+each approved by hand. Per-image origin: the dpvd-dataset repo.
+
+## Licence and terms
+- **Proposed licence** for the author's licensable contributions to the adapter weights: CC BY-NC 4.0, pending
+  author approval. The training configs (`configs/`) and the training and inference scripts (comic-workflow repo) are
+  Apache-2.0.
+  The base model, FLUX.2 klein base 4B, is Apache-2.0.
+- **Characters.** Dev Panda and Vibe Dragon are the author's characters. Any separate character permissions must be obtained from the
+  relevant rights holder.
+- **FLUX 3 in the training data (disclosure).** Every adapter here (A0-A6) is FLUX.2 klein 4B fine-tuned on images
+  generated or edited locally with FLUX 3 Image Klein: the 40 comic crops had their lettering removed with it, and A6
+  also has 21 images it generated (61 of 270 images in A6). Section 4(a) of its FLUX Kommunity License (https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/3b767ff9b5261d71645e2ec49d87d298d955238d/LICENSE.md) restricts commercial or production use of data produced
+  by the model, subject to the Qualifying User exception in section 2(a) and the conditions in section 2(e). Section
+  4(b) prohibits using the model, its derivatives, or their outputs or results to improve another AI model that
+  performs any function similar to a FLUX Model or derivative; this also applies to non-commercial training.
+  Whether these adapters count as derivatives under that licence is not settled here; we disclose the provenance so
+  that you can judge your use. Not legal advice.
+- **Other generators.** The training data also include outputs of third-party generators (Hunyuan, Nano Banana 3,
+  FLUX 3.1, Seedream). Consult the applicable provider terms for each image source; per-image origin is in the
+  dpvd-dataset repo.
 """
 
 DATASET_CARD = """---
@@ -50,9 +69,21 @@ The A6 training set of the dpvd LoRA (FLUX.2 klein 4B): 350 PNG + caption pairs 
 per-image provenance (`train-data-A6-provenance.jsonl`: source file, sha256, origin, generating model, route, approval,
 caption, drop reason) and the build log (`captions-A6.jsonl`, including the 95 dropped images and why).
 
-Origins of the kept images: published comic crops 40, local FLUX 3 21, Hunyuan 105, Nano Banana 3 95, FLUX 3.1 5,
-Seedream 4. Images from third-party generators carry their providers' output terms; check the `origin` column before
-reuse.
+Origins of the kept images: comic crops 40 (26 from published episodes and 14 from drafts), local FLUX 3 21, Hunyuan 105, Nano Banana 3 95, FLUX 3.1 5,
+Seedream 4. Check the `origin` and `model` columns before reuse.
+
+## Licence and terms
+- **Proposed licence** for the author's licensable contributions (the selection, captions, provenance records, and the
+  author's licensable contributions to the comic crops): CC BY-NC 4.0, pending author approval.
+- **Characters.** Dev Panda and Vibe Dragon are the author's characters. Any separate character permissions must be obtained from the
+  relevant rights holder.
+- **Image sources.** Consult the applicable provider terms for each image source (`origin` and `model` columns).
+  `flux3-q8-text-removal` (40 comic crops, lettering removed with FLUX 3 Image Klein) and `local-flux3-q8` (21) are
+  FLUX 3 Image Klein outputs. Section 4(a) of its FLUX Kommunity License (https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/3b767ff9b5261d71645e2ec49d87d298d955238d/LICENSE.md) restricts commercial or production use of data produced
+  by the model, subject to the Qualifying User exception in section 2(a) and the conditions in section 2(e). Section
+  4(b) prohibits using the model, its derivatives, or their outputs or results to improve another AI model that
+  performs any function similar to a FLUX Model or derivative; this also applies to non-commercial training.
+  The comic art itself was made with a commercial cloud image model under the author's direction. Not legal advice.
 """
 
 
