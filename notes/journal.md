@@ -1201,3 +1201,7 @@ His answers ("yes / yes / yes (same as the prev paper)") covered three things:
   - b08 (no LoRA, long prompt, Panda single) has every check unticked in its final row, labelled 2026-12-23 with verdict fix and note "Panda looks short". The scorer treats a final row with every check unticked as "checks not recorded" and leaves it out of the check tallies; the paper says so.
   - Page fixes: an ordered save queue; on any failed save, saving stops and the page asks for a reload (no client-side merging); no input until the data has loaded; drafts kept until a verdict is acknowledged; the header counts acknowledged verdicts only; modifier shortcuts (Cmd+F and the like) are ignored; notes are capped at 500 characters; a warning before leaving with unsaved edits. Tested in the browser against a scratch server and labels file, never the real one.
   - The author's label history shows no damage: the longest note is 87 characters, and the only verdict changes are b03 (none to fix), b04 (fix to reject to fix within 3 s, 2026-12-23) and b55 (usable to fix, with a note).
+
+## 2026-12-24 (late): 007 A/B remark
+
+- Anuj reviewed `runs/007-blind/blind-ab.png` (published original vs the local redo, sides randomised 2026-12-18) and wrote: "looks fine, the background options are more natural (in terms of angle and placement) in the gpt genrated images". He named the GPT side, so this is a non-blind overall remark, not per-panel picks. The key (`blind-key.json`) was not opened. The paper reports it that way (Production use).
