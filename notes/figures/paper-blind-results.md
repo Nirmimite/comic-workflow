@@ -17,19 +17,19 @@
 
 | check | A4-step0001320-short3-norefs | A4-step0001320-short3-refs | A5-step0001320-short3-norefs | A5-step0001320-short3-refs | A6-step0001320-short3-norefs | A6-step0001320-short3-refs | nolora-long-refs | nolora-short3-refs |
 |---|---|---|---|---|---|---|---|---|
-| Dragon looks like Dragon | 6/6 | 5/6 | 5/6 | 6/6 | 4/6 | 5/6 | 5/6 | 5/6 |
-| Panda looks like Panda | 6/6 | 6/6 | 5/6 | 6/6 | 5/6 | 6/6 | 5/6 | 5/6 |
-| adult proportions | 6/6 | 5/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 |
+| Dragon looks like Dragon | 6/6 | 6/6 | 5/6 | 6/6 | 4/6 | 5/6 | 5/6 | 5/6 |
+| Panda looks like Panda | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 5/6 | 5/6 |
+| adult proportions | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 |
 | characters on the requested sides | 4/4 | 4/4 | 3/4 | 4/4 | 4/4 | 4/4 | 3/4 | 2/4 |
-| graphite and ink on warm paper | 7/8 | 7/8 | 7/8 | 8/8 | 7/8 | 8/8 | 7/8 | 5/8 |
-| hoodie | 6/6 | 6/6 | 6/6 | 6/6 | 5/6 | 6/6 | 5/6 | 6/6 |
-| horns and whiskers | 6/6 | 5/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 4/6 |
-| matches the scenario | 6/8 | 5/8 | 5/8 | 3/8 | 5/8 | 4/8 | 3/8 | 3/8 |
-| no anatomy errors | 7/8 | 7/8 | 6/8 | 8/8 | 6/8 | 8/8 | 6/8 | 7/8 |
-| no clothing | 6/6 | 5/6 | 5/6 | 6/6 | 6/6 | 6/6 | 5/6 | 5/6 |
-| no text or logos | 7/8 | 2/8 | 7/8 | 4/8 | 6/8 | 4/8 | 6/8 | 3/8 |
-| no wings | 0/6 | 0/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 3/6 |
-| spectacles complete and on | 4/6 | 6/6 | 2/6 | 6/6 | 4/6 | 6/6 | 5/6 | 6/6 |
+| graphite and ink on warm paper | 7/8 | 8/8 | 7/8 | 8/8 | 8/8 | 8/8 | 7/8 | 5/8 |
+| hoodie | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 5/6 | 6/6 |
+| horns and whiskers | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 4/6 |
+| matches the scenario | 6/8 | 6/8 | 5/8 | 3/8 | 6/8 | 4/8 | 3/8 | 3/8 |
+| no anatomy errors | 7/8 | 8/8 | 6/8 | 8/8 | 7/8 | 8/8 | 6/8 | 7/8 |
+| no clothing | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 5/6 | 5/6 |
+| no text or logos | 7/8 | 3/8 | 7/8 | 4/8 | 7/8 | 4/8 | 6/8 | 3/8 |
+| no wings | 0/6 | 1/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 3/6 |
+| spectacles complete and on | 4/6 | 6/6 | 2/6 | 6/6 | 5/6 | 6/6 | 5/6 | 6/6 |
 
 ## Paired by cell (first arm better / worse / equal)
 
@@ -66,7 +66,7 @@
 
 ## Notes
 
-- b11 (A4-step0001320-short3-norefs): wings, also sholder has fingera
+- b11 (A4-step0001320-short3-norefs): wings, also shoulder has fingers
 - b25 (A4-step0001320-short3-norefs): three-quarter view; signature scribble. Panda heighta
 - b36 (A4-step0001320-short3-norefs): spectacles straight, not crooked
 - b42 (A4-step0001320-short3-norefs): wings; no spectacles
@@ -74,6 +74,7 @@
 - b51 (A4-step0001320-short3-norefs): wings
 - b54 (A4-step0001320-short3-norefs): wings
 - b57 (A4-step0001320-short3-norefs): no spectacles; wings; colour tint
+- b10 (A4-step0001320-short3-refs): The tea pot has two handle
 - b23 (A4-step0001320-short3-refs): wings; poster text
 - b28 (A4-step0001320-short3-refs): three-quarter view; poster text
 - b29 (A4-step0001320-short3-refs): wings

@@ -1194,5 +1194,5 @@ His answers ("yes / yes / yes (same as the prev paper)") covered three things:
 - **Anuj's final labels** (`paper-blind-anuj.jsonl`, `paper-blind-results.md`): 9 usable, 31 fix, 24 reject.
   - b01–b10 were labelled independently on 2026-12-23, before Claude's labels existed. Overall agreement with Claude: 4/10; overall and checks both identical: 1/10. Claude is stricter on wings and Panda ears (Claude reject, Anuj fix) and on incidental text (Claude fix, Anuj usable).
   - b11–b64 were reviewed starting from Claude's labels: Anuj kept 49/54 overall verdicts, changed 5 (3 fix→reject, 2 usable→fix), and every kept item also kept Claude's checks. These 54 are author-reviewed AI labels, not independent human labels.
-  - b09 and b10 have every check unticked (the page defaults to unticked), so their check rates mean "not assessed", not "wrong".
-- Per arm (usable/fix/reject, author): A5 refs 2/6/0, nolora-long 2/5/1, A6 refs 1/5/2, nolora-short 0/6/2, A5 norefs 1/4/3, A6 norefs 2/2/4, A4 refs 0/3/5, A4 norefs 1/0/7. No wings: A4 0/6 with and without refs, nolora-short 3/6, all others 5/6 or 6/6.
+  - b09 and b10 first had every check unticked (the page defaults to unticked); Anuj filled their checks in on 2026-12-24. The overall verdicts did not change.
+- Per arm (usable/fix/reject, author): A5 refs 2/6/0, nolora-long 2/5/1, A6 refs 1/5/2, nolora-short 0/6/2, A5 norefs 1/4/3, A6 norefs 2/2/4, A4 refs 0/3/5, A4 norefs 1/0/7. No wings: A4 norefs 0/6, A4 refs 1/6, nolora-short 3/6, all others 5/6 or 6/6.
