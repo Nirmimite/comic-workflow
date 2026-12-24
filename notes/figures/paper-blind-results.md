@@ -15,21 +15,23 @@
 
 ## Canon checks ticked as right
 
+Rows with every check unticked are left out here as checks not recorded (the page defaults to unticked): b08 (nolora-long-refs).
+
 | check | A4-step0001320-short3-norefs | A4-step0001320-short3-refs | A5-step0001320-short3-norefs | A5-step0001320-short3-refs | A6-step0001320-short3-norefs | A6-step0001320-short3-refs | nolora-long-refs | nolora-short3-refs |
 |---|---|---|---|---|---|---|---|---|
 | Dragon looks like Dragon | 6/6 | 6/6 | 5/6 | 6/6 | 4/6 | 5/6 | 5/6 | 5/6 |
-| Panda looks like Panda | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 5/6 | 5/6 |
+| Panda looks like Panda | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 5/5 | 5/6 |
 | adult proportions | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 |
 | characters on the requested sides | 4/4 | 4/4 | 3/4 | 4/4 | 4/4 | 4/4 | 3/4 | 2/4 |
-| graphite and ink on warm paper | 7/8 | 8/8 | 7/8 | 8/8 | 8/8 | 8/8 | 7/8 | 5/8 |
-| hoodie | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 5/6 | 6/6 |
+| graphite and ink on warm paper | 7/8 | 8/8 | 7/8 | 8/8 | 8/8 | 8/8 | 7/7 | 5/8 |
+| hoodie | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 5/5 | 6/6 |
 | horns and whiskers | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 4/6 |
-| matches the scenario | 6/8 | 6/8 | 5/8 | 3/8 | 6/8 | 4/8 | 3/8 | 3/8 |
-| no anatomy errors | 7/8 | 8/8 | 6/8 | 8/8 | 7/8 | 8/8 | 6/8 | 7/8 |
+| matches the scenario | 6/8 | 6/8 | 5/8 | 3/8 | 6/8 | 4/8 | 3/7 | 3/8 |
+| no anatomy errors | 7/8 | 8/8 | 6/8 | 8/8 | 7/8 | 8/8 | 6/7 | 7/8 |
 | no clothing | 6/6 | 6/6 | 5/6 | 6/6 | 6/6 | 6/6 | 5/6 | 5/6 |
-| no text or logos | 7/8 | 3/8 | 7/8 | 4/8 | 7/8 | 4/8 | 6/8 | 3/8 |
+| no text or logos | 7/8 | 3/8 | 7/8 | 4/8 | 7/8 | 4/8 | 6/7 | 3/8 |
 | no wings | 0/6 | 1/6 | 5/6 | 6/6 | 6/6 | 6/6 | 6/6 | 3/6 |
-| spectacles complete and on | 4/6 | 6/6 | 2/6 | 6/6 | 5/6 | 6/6 | 5/6 | 6/6 |
+| spectacles complete and on | 4/6 | 6/6 | 2/6 | 6/6 | 5/6 | 6/6 | 5/5 | 6/6 |
 
 ## Paired by cell (first arm better / worse / equal)
 
@@ -63,6 +65,14 @@
 | A6-step0001320-short3-refs | nolora-long-refs | 1 | 3 | 4 |
 | A6-step0001320-short3-refs | nolora-short3-refs | 2 | 2 | 4 |
 | nolora-long-refs | nolora-short3-refs | 3 | 1 | 4 |
+
+## Provenance
+
+- Independent verdicts (first recorded before Claude's labels, 2026-12-24T08:27:02): 10 (b01, b02, b03, b04, b05, b06, b07, b08, b09, b10); first verdict same as Claude's on 4/10.
+- Of those, edited after Claude's labels existed (verdict or checks): b09, b10; final verdict differs from the first: none.
+- Reviewed starting from Claude's label: 54; overall verdict kept 49, changed 5 (b19 fix->reject, b25 fix->reject, b31 fix->reject, b50 usable->fix, b55 usable->fix).
+- First verdict after Claude's labels but with no review record: none.
+- Final rows with every check unticked (left out of the check table): b08.
 
 ## Notes
 

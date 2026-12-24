@@ -15,6 +15,8 @@
 
 ## Canon checks ticked as right
 
+Rows with every check unticked are left out here as checks not recorded (the page defaults to unticked): none.
+
 | check | A4-step0001320-short3-norefs | A4-step0001320-short3-refs | A5-step0001320-short3-norefs | A5-step0001320-short3-refs | A6-step0001320-short3-norefs | A6-step0001320-short3-refs | nolora-long-refs | nolora-short3-refs |
 |---|---|---|---|---|---|---|---|---|
 | Dragon looks like Dragon | 6/6 | 6/6 | 5/6 | 6/6 | 4/6 | 5/6 | 5/6 | 6/6 |

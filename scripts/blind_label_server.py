@@ -14,8 +14,15 @@ blind id wins). The key (runs/paper-blind/blind-key.json) is only read by script
 
 Review mode (2026-12-24, Anuj's choice: "i suggest you label, i review and audit and finalize"): Claude's blind
 claude-visual labels (notes/figures/paper-blind-claude.jsonl) are shown pre-filled, marked as Claude's, wherever Anuj
-has no label yet. Nothing is saved for Anuj until he acts (A accepts as shown, or any change). Each saved row records
-reviewed_from = "claude-visual" and agrees_with_claude (overall and checks identical). Still blind to the arm.
+has no label yet. Nothing is saved for Anuj until he acts (A accepts as shown, or any change). Still blind to the arm.
+Each saved row records agrees_with_claude (overall and checks identical), suggestion_shown (the page reports that
+Claude's label was what it showed), and where the item's verdict came from, decided by Anuj's FIRST row with a verdict:
+- verdict_origin = "independent" (+ edited_after_claude) when that row predates Claude's labels (b01-b10);
+- reviewed_from = "claude-visual" when that first verdict was made with Claude's label on screen; later rows inherit it;
+- neither, when the first verdict came later without Claude's label on screen (scorer: "no review record").
+The page: no input until the data has loaded; saves are queued in action order; drafts (no verdict yet) stay local
+until a verdict is acknowledged; on a failed save the page stops saving, names the unsaved and skipped items and asks
+for a reload; "reviewed by you" counts acknowledged verdicts only.
 """
 import argparse
 import datetime as dt
@@ -100,38 +107,72 @@ label{display:block;margin:3px 0}.mut{color:var(--mut);font-size:13px}#txt{max-w
 <div id=side>
 <b>Overall</b><div><button class=u data-v=usable>U usable as is</button><button class=f data-v=fix>F needs a fix</button><button class=x data-v=reject>X reject</button></div>
 <b>Checks</b> <span class=mut>(tick what is right)</span><div id=checks></div>
-<b>Note</b><textarea id=note rows=2 style="width:100%"></textarea>
+<b>Note</b><textarea id=note rows=2 maxlength=500 style="width:100%"></textarea>
 <p class=mut>Saved on every change. Reference crops (canon):</p><div id=refs></div>
 </div>
 <script>
-let items=[],labels={},sugg={},i=0;
+let items=[],labels={},sugg={},drafts={},i=0,ready=false,acked=new Set();
+document.querySelectorAll('#side input,#side button,#note').forEach(x=>x.disabled=true);  // enabled once loaded
 const CHECKS=__CHECKS__;
 async function load(){items=await (await fetch('/api/items')).json();labels=await (await fetch('/api/labels')).json();sugg=await (await fetch('/api/claude')).json();
  document.getElementById('refs').innerHTML=(await (await fetch('/api/refs')).json()).map(r=>`<img src="/ref/${r}" title="${r}">`).join('');
- i=items.findIndex(t=>!labels[t.id]||!labels[t.id].overall);if(i<0)i=0;show()}
+ acked=new Set(Object.keys(labels).filter(k=>labels[k].overall));
+ i=items.findIndex(t=>!labels[t.id]||!labels[t.id].overall);if(i<0)i=0;show(true);ready=true;
+ document.querySelectorAll('#side input,#side button,#note').forEach(x=>x.disabled=false)}  // no input until loaded
 function checksFor(t){return (t.char=='duo'?[...CHECKS.panda,...CHECKS.dragon,...CHECKS.duo]:CHECKS[t.char]).concat(CHECKS.all)}
-function cur(t){return labels[t.id]&&labels[t.id].overall?labels[t.id]:(sugg[t.id]||{})}
-function show(){const t=items[i],mine=labels[t.id]&&labels[t.id].overall,l=cur(t);
- const s=document.getElementById('src');
- if(mine){s.textContent='Your label'+(labels[t.id].agrees_with_claude===false?' (changed from Claude’s)':'');s.style.color='#2e7d32'}
+function cur(t){return labels[t.id]&&labels[t.id].overall?labels[t.id]:(drafts[t.id]||sugg[t.id]||{})}
+function hdr(){const t=items[i];document.getElementById('hdr').textContent=`${t.id} · ${i+1}/${items.length} · reviewed by you ${acked.size}/${items.length}`+(halted?' · saving stopped':pending?' · saving…':'')}
+function badge(t){const s=document.getElementById('src'),mine=labels[t.id]&&labels[t.id].overall;
+ if(halted){halt();}
+ else if(mine){const L=labels[t.id];s.textContent=L.unacked?'Your label (saving…)':L.origin==='independent'?'Your label (independent verdict)':'Your label'+(L.origin==='reviewed'&&L.agrees_with_claude===false?' (changed from Claude’s)':'');s.style.color='#2e7d32'}
  else if(sugg[t.id]){s.textContent='Claude’s label (AI, not yet reviewed): press A to accept, or change it';s.style.color='#b26a00'}
+ else if(drafts[t.id]){s.textContent='Draft, not saved: choose U, F or X to save it';s.style.color='#b26a00'}
  else{s.textContent='';}
- document.getElementById('hdr').textContent=`${t.id} · ${i+1}/${items.length} · reviewed by you ${Object.values(labels).filter(x=>x.overall).length}/${items.length}`;
+}
+function show(first){const t=items[i],mine=labels[t.id]&&labels[t.id].overall,l=cur(t);
+ badge(t);
+ hdr();
  document.getElementById('txt').textContent='Scenario: '+t.text;
  document.getElementById('im').src='/'+t.file;
  document.querySelectorAll('button[data-v]').forEach(b=>b.classList.toggle('on',l.overall==b.dataset.v));
- document.getElementById('checks').innerHTML=checksFor(t).map(c=>`<label><input type=checkbox data-c="${c}" ${(l.checks||{})[c]?'checked':''}> ${c}</label>`).join('');
- document.querySelectorAll('#checks input').forEach(x=>x.onchange=save);
- document.getElementById('note').value=l.note||''}
-async function save(overall){const t=items[i],l=Object.assign({},cur(t));
+ const box=document.getElementById('checks');
+ if(box.dataset.id===t.id){box.querySelectorAll('input').forEach(x=>x.checked=!!(l.checks||{})[x.dataset.c])}  // same item: update in place, so a click in progress is not lost
+ else{box.dataset.id=t.id;box.innerHTML=checksFor(t).map(c=>`<label><input type=checkbox data-c="${c}" ${(l.checks||{})[c]?'checked':''}> ${c}</label>`).join('');
+  box.querySelectorAll('input').forEach(x=>{x.onchange=()=>save();x.disabled=halted})}
+ const nt=document.getElementById('note');if(first||document.activeElement!==nt)nt.value=l.note||''}
+// Saves go through one ordered queue. Each action captures the full label (verdict, checks, note) at the moment it
+// happens and updates the local copy at once, so a later action always includes earlier ones; POSTs leave in action
+// order. Before any verdict exists (no saved label, no Claude suggestion), edits are kept as a local draft, shown as
+// unsaved, and cleared only after the first verdict is acknowledged. If any save fails, saving stops: queued saves are
+// not sent, inputs are disabled, and the page names the unsaved items and asks for a reload (no client-side merging).
+// Each POST says whether Claude's suggestion was on screen, so the server records review provenance only when it was.
+let q=Promise.resolve(),pending=0,halted=false,failed=[];
+function halt(){halted=true;hdr();document.querySelectorAll('#side input,#side button,#note').forEach(x=>x.disabled=true);
+ const s=document.getElementById('src');s.textContent='NOT SAVED ('+[...new Set(failed)].join(', ')+'): the server did not confirm, or the save was skipped after a failure. Saving has stopped so nothing is overwritten; reload the page to see what was saved.';s.style.color='#c62828'}
+function save(overall){if(halted||!ready)return;const t=items[i],l=Object.assign({},cur(t));
+ const shown=!(labels[t.id]&&labels[t.id].overall)&&!drafts[t.id]&&!!sugg[t.id];  // Claude's suggestion is what is on screen
  if(typeof overall=='string')l.overall=overall;
  l.checks={};document.querySelectorAll('#checks input').forEach(x=>l.checks[x.dataset.c]=x.checked);
- l.note=document.getElementById('note').value;labels[t.id]=l;
- const r=await (await fetch('/api/label',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:t.id,overall:l.overall,checks:l.checks,note:l.note})})).json();
- l.agrees_with_claude=r.agrees_with_claude;labels[t.id]=l;show()}
+ l.note=document.getElementById('note').value;
+ if(!l.overall){drafts[t.id]={checks:l.checks,note:l.note};show();return}  // no verdict yet: keep a local draft
+ const hadDraft=!!drafts[t.id];
+ const prev=labels[t.id];l.unacked=true;l.origin=prev&&prev.origin||(shown?'reviewed':(prev?prev.origin:null));
+ labels[t.id]=l;pending++;show();
+ const body=JSON.stringify({id:t.id,overall:l.overall,checks:l.checks,note:l.note,suggestion_shown:shown});
+ q=q.then(async()=>{if(halted){pending--;failed.push(t.id);halt();return}  // skipped: named in the banner
+  let r=null;try{const resp=await fetch('/api/label',{method:'POST',headers:{'content-type':'application/json'},body});r=resp.ok?await resp.json():null}catch(e){r=null}
+  pending--;
+  if(!r||!r.ok){failed.push(t.id);halt();return}
+  if(hadDraft&&labels[t.id]===l)delete drafts[t.id];
+  acked.add(t.id);delete l.unacked;if(labels[t.id]===l){l.agrees_with_claude=r.agrees_with_claude;l.origin=r.origin}
+  if(items[i].id===t.id&&document.activeElement.id!=='note')show();else{hdr();if(items[i].id===t.id)badge(t)}})}
 document.querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>save(b.dataset.v));
 document.getElementById('note').onchange=()=>save();
-document.onkeydown=e=>{if(e.target.tagName=='TEXTAREA')return;const k=e.key.toLowerCase();
+// Warn before leaving while a note has unsaved typing or a save is still pending.
+function noteDirty(){const t=items[i];return !!t&&document.getElementById('note').value!==(cur(t).note||'')}
+window.addEventListener('beforeunload',e=>{if(!halted&&(pending>0||noteDirty()||Object.keys(drafts).length)){e.preventDefault();e.returnValue=''}});
+document.onkeydown=e=>{if(e.target.tagName=='TEXTAREA'||!ready||e.metaKey||e.ctrlKey||e.altKey)return;  // Cmd+F etc. are not shortcuts here
+const k=e.key.toLowerCase();
  if(k=='a'&&cur(items[i]).overall)save();else if(k=='u')save('usable');else if(k=='f')save('fix');else if(k=='x')save('reject');
  else if(k=='j'||k=='arrowright'){i=Math.min(items.length-1,i+1);show()}else if(k=='k'||k=='arrowleft'){i=Math.max(0,i-1);show()}};
 load();
@@ -145,8 +186,40 @@ def latest_labels(path=None):
         for line in path.read_text().splitlines():
             if line.strip():
                 r = json.loads(line)
+                prev = out.get(r["id"], {})
                 out[r["id"]] = {k: r.get(k) for k in ("overall", "checks", "note", "agrees_with_claude")}
+                out[r["id"]]["origin"] = prev.get("origin") or (origin_of(r) if r.get("overall") else None)
     return out
+
+
+def origin_of(first):
+    """Where an item's verdict came from, given the author's first row with a verdict (same rule as the scorer)."""
+    if is_independent(first, claude_started()):
+        return "independent"
+    return "reviewed" if first.get("reviewed_from") else "no review record"
+
+
+def first_verdict(bid, path=None):
+    """The author's first row for this item that carries a verdict (rows with a null verdict are skipped)."""
+    path = path or LABELS
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            if line.strip():
+                r = json.loads(line)
+                if r["id"] == bid and r.get("overall"):
+                    return r
+    return None
+
+
+def claude_started(path=None):
+    path = path or CLAUDE
+    ats = [json.loads(x)["at"] for x in path.read_text().splitlines() if x.strip()] if path.is_file() else []
+    return min(ats, default=None)
+
+
+def is_independent(first, c_at):
+    """Same rule as blind_label_score.py: the first verdict was recorded before Claude's labels existed."""
+    return first is not None and not first.get("reviewed_from") and (c_at is None or first["at"] < c_at)
 
 
 class H(BaseHTTPRequestHandler):
@@ -191,12 +264,22 @@ class H(BaseHTTPRequestHandler):
         row = {"id": r["id"], "overall": r.get("overall"), "checks": r.get("checks") or {}, "note": (r.get("note") or "")[:500],
                "labeller": "anuj", "blind": True, "at": dt.datetime.now().isoformat(timespec="seconds")}
         c = latest_labels(CLAUDE).get(r["id"])
+        row["suggestion_shown"] = bool(r.get("suggestion_shown"))
         if c:
-            row["reviewed_from"] = "claude-visual"
+            first = first_verdict(r["id"])
+            if is_independent(first, claude_started()):
+                row["verdict_origin"] = "independent"  # first labelled before Claude's labels existed
+                row["edited_after_claude"] = True
+            elif first is not None:
+                if first.get("reviewed_from"):
+                    row["reviewed_from"] = first["reviewed_from"]  # provenance is set by the first verdict
+            elif row["suggestion_shown"]:
+                row["reviewed_from"] = "claude-visual"  # first verdict, made with Claude's label on screen
             row["agrees_with_claude"] = c["overall"] == row["overall"] and (c["checks"] or {}) == row["checks"]
         with open(LABELS, "a") as f:
             f.write(json.dumps(row) + "\n")
-        self._send(json.dumps({"ok": True, "agrees_with_claude": row.get("agrees_with_claude")}))
+        self._send(json.dumps({"ok": True, "agrees_with_claude": row.get("agrees_with_claude"),
+                               "origin": latest_labels().get(r["id"], {}).get("origin")}))
 
 
 def main():
