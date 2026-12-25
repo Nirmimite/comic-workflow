@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +24,10 @@ base_model: black-forest-labs/FLUX.2-klein-base-4B
 tags: [lora, mflux, flux2-klein, comics]
 ---
 # dpvd-lora
+
+**Withheld (private) since 2026-12-25.** Every training image comes from a generator whose terms restrict, or may
+restrict, training other models on its outputs (FLUX 3 Image Klein licence section 4(b), Tencent Hunyuan licences,
+and the cloud models' terms; see data/source-terms.yaml in the comic-workflow repo). Do not redistribute.
 
 LoRA adapters for FLUX.2 klein 4B, trained locally with mflux 0.24 (q8 base, 512², rank 16), for the
 *Dev Panda & Vibe Dragon* comic. Tokens: `dpvdstyle` (style), `dvpnda panda`, `vbdrgn wingless dragon`.
@@ -69,6 +74,10 @@ tags: [comics, lora-training, image-captioning]
 ---
 # dpvd-dataset
 
+**Withheld (private) since 2026-12-25.** Every training image comes from a generator whose terms restrict, or may
+restrict, training other models on its outputs (FLUX 3 Image Klein licence section 4(b), Tencent Hunyuan licences,
+and the cloud models' terms; see data/source-terms.yaml in the comic-workflow repo). Do not redistribute.
+
 The A6 training set of the dpvd LoRA (FLUX.2 klein 4B): 350 PNG + caption pairs (270 images, some repeated), the
 per-image provenance (`train-data-A6-provenance.jsonl`: source file, sha256, origin, generating model, route, approval,
 caption, drop reason) and the build log (`captions-A6.jsonl`, including the 95 dropped images and why).
@@ -111,6 +120,32 @@ def verify(api, repo, kind, local: dict):
         raise SystemExit("\n".join(bad[:20]))
 
 
+def gate_local(what):
+    """The files of a full upload, after the licence gate (scripts/licence_gate.py) has passed every one of them:
+    each adapter must be bound to its training run (adapters.jsonl) and every image of that run allowed; each dataset
+    PNG must be a kept provenance row with the same sha256, and every such row's source allowed. Returns (files, the
+    sha256 each gated binary must still have when staged). Raises SystemExit."""
+    from licence_gate import adapter_sources, enforce_rows
+    if what == "lora":
+        from licence_gate import ADAPTERS
+        bound = {r["file"]: r["sha256"] for r in map(json.loads, open(ADAPTERS))} if ADAPTERS.is_file() else {}
+        local = {f"loras/{p.name}": p for p in sorted((ROOT / "train/loras").glob("*.safetensors"))}
+        for path, p in local.items():
+            enforce_rows(adapter_sources(p), p.name)
+        expected = {path: bound[p.name] for path, p in local.items()}
+        local |= {f"configs/{p.name}": p for p in sorted((ROOT / "train/configs").glob("*.json"))}
+        return local, expected
+    from licence_gate import gate_dir
+    prov = ROOT / "data/train-manifests/train-data-A6-provenance.jsonl"
+    sums, _, prov_sha = gate_dir(ROOT / "train/data-A6", prov)
+    local = {f"data/{p.name}": p for p in sorted((ROOT / "train/data-A6").iterdir()) if p.suffix in (".png", ".txt")}
+    expected = {f"data/{p.name}": h for p, h in sums.items()}
+    local["train-data-A6-provenance.jsonl"] = prov
+    expected["train-data-A6-provenance.jsonl"] = prov_sha  # the bytes the gate parsed
+    local["captions-A6.jsonl"] = ROOT / "data/captions-A6.jsonl"
+    return local, expected
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["lora", "dataset"])
@@ -120,6 +155,11 @@ def main():
     from huggingface_hub import HfApi
     api = HfApi()
     stage = ROOT / "runs" / f"hf-{a.what}-staging"
+    local = expected = None
+    if not a.card_only:  # licence gate on exactly the files to be sent, before anything is written or sent
+        local, expected = gate_local(a.what)
+        import tempfile
+        stage = Path(tempfile.mkdtemp(prefix=f"hf-{a.what}-staging-", dir=ROOT / "runs"))  # fresh: no stale files
     stage.mkdir(parents=True, exist_ok=True)
     if a.what == "lora":
         repo, kind, card = a.repo or "nirmimite/dpvd-lora", "model", LORA_CARD
@@ -132,22 +172,16 @@ def main():
         info = api.repo_info(repo, repo_type=kind)
         print(json.dumps({"repo": repo, "card": "updated", "private": info.private}))
         return
-    if a.what == "lora":  # local files are needed only for a full upload
-        local = {f"loras/{p.name}": p for p in sorted((ROOT / "train/loras").glob("*.safetensors"))}
-        local |= {f"configs/{p.name}": p for p in sorted((ROOT / "train/configs").glob("*.json"))}
-    else:
-        local = {f"data/{p.name}": p for p in sorted((ROOT / "train/data-A6").iterdir()) if p.suffix in (".png", ".txt")}
-        local["train-data-A6-provenance.jsonl"] = ROOT / "data/train-manifests/train-data-A6-provenance.jsonl"
-        local["captions-A6.jsonl"] = ROOT / "data/captions-A6.jsonl"
+    gated = {path: expected.get(path) or sha(src) for path, src in local.items()}  # gated files: the hash it passed
+    for path, src in local.items():  # stable copies, not links, all staged and checked before the first Hub call
+        dst = stage / path
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if sha(dst) != gated[path]:
+            raise SystemExit(f"{path} changed during staging; refusing")
     api.create_repo(repo, repo_type=kind, private=True, exist_ok=True)
     if not api.repo_info(repo, repo_type=kind).private:
         print(f"note: {repo} is already public; uploading without changing visibility")
-    for path, src in local.items():  # stage as links: no copy of 3 GB
-        dst = stage / path
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if dst.is_symlink() or dst.exists():
-            dst.unlink()
-        os.symlink(Path(src).resolve(), dst)
     api.upload_large_folder(repo_id=repo, repo_type=kind, folder_path=str(stage))
     verify(api, repo, kind, local)
     print(json.dumps({"repo": repo, "files": len(local)}))

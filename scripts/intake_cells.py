@@ -187,6 +187,14 @@ def main():
                     if json.loads(l)["id"] == p.stem), None)
         if job:
             sources.append((p, {**job, "model": "codex-gpt-image", "origin": "codex-gpt-image", "cost_usd": 0.0}))
+    from licence_gate import load_terms
+    terms = load_terms()
+    missing = sorted({f"{meta.get('model')!r} ({p.name})" for p, meta in sources if meta.get("model") not in terms})
+    if missing:  # preflight the whole batch before any cell is written
+        raise SystemExit("licence gate: no entry in data/source-terms.yaml for " + ", ".join(missing))
+    for m in sorted({meta["model"] for _, meta in sources if terms[meta["model"]].get("train") != "allowed"}):
+        print(f"note: {m} is '{terms[m].get('train')}' for training; its cells can be reviewed and used for "
+              "evaluation, but build_data_A5.py will refuse them")
     for p, meta in sources:
         img = Image.open(p).convert("RGB")
         origin = meta.get("origin", p.parent.name)

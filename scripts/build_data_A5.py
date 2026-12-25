@@ -11,7 +11,8 @@ Published crops keep their 3x repeats. Log: data/captions-A5.jsonl.
 
 A6 (2026-12-19) = the same rules on corrected sources (scripts/fix_caption_sources.py):
   build_data_A5.py --captions data/captions-A4-fixed.jsonl --dst train/data-A6 --log data/captions-A6.jsonl
-Defaults reproduce A5 exactly.
+Defaults reproduce A5 exactly. Since 2026-12-25 the licence gate (scripts/licence_gate.py) runs first and refuses
+to build if any source image comes from a model whose terms do not allow training; A5 and A6 no longer pass it.
 """
 import argparse
 import json
@@ -65,6 +66,14 @@ def main():
     ap.add_argument("--log", default="data/captions-A5.jsonl")
     args = ap.parse_args()
     DST = (ROOT / args.dst).resolve()
+    from licence_gate import enforce  # every source must allow training on its outputs (data/source-terms.yaml)
+    import hashlib
+    rows = [json.loads(l) for l in open(ROOT / args.captions) if l.strip()]
+    enforce([r["source"] for r in rows], args.captions)
+    sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    off = [r["image"] for r in rows if not (ROOT / r["source"]).is_file() or sha(SRC / f"{r['image']}.png") != sha(ROOT / r["source"])]
+    if off:  # the pixels copied must be the source whose licence was checked
+        raise SystemExit(f"licence gate: {len(off)} images differ from their recorded source (e.g. {off[:3]}); refusing")
     if overlaps(DST, SRC):
         raise SystemExit(f"--dst {DST} overlaps the source {SRC}; refusing to delete it")
     audit = {}

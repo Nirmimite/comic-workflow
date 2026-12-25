@@ -38,6 +38,9 @@ The published episodes were made with a cloud image model. The goal was to make 
 **Constraints**
 - Teacher spend was capped at $5.
 - Datasets and LoRAs stay in private Hugging Face repos.
+- Licence gate: an image may enter a training set only if every model that made or edited it allows training on its
+  outputs (`data/source-terms.yaml`, checked by `scripts/licence_gate.py`; no entry means blocked). Record a new
+  generator's terms before its first image is used. FLUX 3 Image Klein (licence 4(b)) and Hunyuan outputs are blocked.
 - Runs go through a telemetry wrapper.
 - Plans, diffs and result claims are reviewed by Codex before acting. Coverage was broad, not literally every action.
 

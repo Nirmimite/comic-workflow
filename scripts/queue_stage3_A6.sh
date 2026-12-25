@@ -5,6 +5,7 @@
 cd "${0:A:h}/.."
 PY=~/.venvs/comic-workflow/bin/python
 while pgrep -f 'gen_batch|mflux-train|preview_guidance_probe|queue_stage3_A5' >/dev/null; do sleep 60; done
+~/.venvs/comic-workflow/bin/python scripts/licence_gate.py --train-config train/configs/A6-flux2-base4b-recaptioned-fixed.json || exit 1  # licence gate before outputs are deleted
 rm -rf train/out-A6
 ( sleep 90; R=$(/bin/ls -d runs/*train-A6-* | tail -1); $PY scripts/train_loss.py $R train/out-A6 --follow ) &
 for attempt in 1 2; do

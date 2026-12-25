@@ -4,6 +4,7 @@
 cd "${0:A:h}/.."
 PY=~/.venvs/comic-workflow/bin/python
 while pgrep -f 'gen_batch|cleanup_crops|mflux-train' >/dev/null; do sleep 60; done
+~/.venvs/comic-workflow/bin/python scripts/licence_gate.py --train-config train/configs/A0-flux2-base4b-crops.json || exit 1  # licence gate before outputs are deleted
 rm -rf train/out-A0
 ( sleep 90; R=$(/bin/ls -d runs/*train-A0-* | tail -1); $PY scripts/train_loss.py $R train/out-A0 --follow ) &
 $PY scripts/run.py --project dpvd-lora --group runA --name train-A0-flux2-base4b-crops-512-r16 \

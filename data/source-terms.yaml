@@ -1,0 +1,71 @@
+# Licence gate registry (scripts/licence_gate.py): may images from this source train a model?
+# One entry per source model id, as recorded in data/manifest.jsonl, the cell .json files and the provenance manifest.
+#   train: allowed  -> may enter a training set
+#          unclear  -> blocked until the terms are read and the entry is updated with evidence
+#          blocked  -> the terms forbid using outputs to train or improve a model like ours
+# A source with no entry is blocked. Change an entry only with the terms text (URL + date checked) that justifies it.
+# Paraphrases, not legal advice. First recorded 2026-12-25 (after FLUX 3 section 4(b) was found post-release).
+
+local-flux3-q8:
+  provider: Black Forest Labs (FLUX 3 Image Klein weights, run locally)
+  terms: https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/3b767ff9b5261d71645e2ec49d87d298d955238d/LICENSE.md
+  checked: 2026-12-25
+  clause: "FLUX Kommunity License 4(b): no use of the model, its Derivatives or their Output to improve another AI model with a similar function (no non-commercial exception); 1(a)(iii): models trained on its synthetic Output can be Derivatives."
+  train: blocked
+
+flux3-q8-text-removal:
+  provider: Black Forest Labs (FLUX 3 Image Klein edit, run locally; the edited image is an Output)
+  terms: https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/3b767ff9b5261d71645e2ec49d87d298d955238d/LICENSE.md
+  checked: 2026-12-25
+  clause: "As local-flux3-q8: an edit result is Output (any result of operating the model)."
+  train: blocked
+  upstream: openai-chatgpt  # the comic art that was edited
+
+tencent/hy-image-v3.5-preview:
+  provider: Tencent Hunyuan via OpenRouter
+  terms: https://huggingface.co/tencent/HunyuanImage-2.1/blob/main/LICENSE
+  checked: 2026-12-25
+  clause: "Tencent's Hunyuan community licences (open-weight models) forbid using the Works or their Output to improve any AI model other than Tencent Hunyuan or its derivatives. The terms of the API preview model we called were not found."
+  train: unclear
+
+google/gemini-nano-banana-3:
+  provider: Google (Gemini API) via OpenRouter
+  terms: https://ai.google.dev/gemini-api/terms
+  checked: 2026-12-25
+  clause: "Gemini API Additional Terms: no use of the Services to develop models that compete with the Services. Whether a narrow LoRA competes is not settled."
+  train: unclear
+
+black-forest-labs/flux-3-1-image:
+  provider: Black Forest Labs API via OpenRouter
+  terms: https://bfl.ai/legal/flux-api-service-terms
+  checked: 2026-12-25
+  clause: "API terms not read in full; BFL's open-weight licences forbid training competing models on Output."
+  train: unclear
+
+bytedance-seed/seedream-5-5:
+  provider: ByteDance (BytePlus) via OpenRouter
+  terms: https://docs.byteplus.com/en/docs/ModelArk/Terms_and_Conditions
+  checked: 2026-12-25
+  clause: "No Seedream-specific terms found; BytePlus video-model terms forbid using output to train or fine-tune other models."
+  train: unclear
+
+openai-chatgpt:
+  provider: OpenAI (ChatGPT image generation; the published comic art)
+  terms: https://openai.com/policies/terms-of-use/
+  checked: 2026-12-25
+  clause: "Terms of Use: no use of Output to develop models that compete with OpenAI. Whether a narrow LoRA competes is not settled."
+  train: unclear
+
+codex-gpt-image:
+  provider: OpenAI (image generation through Codex)
+  terms: https://openai.com/policies/terms-of-use/
+  checked: 2026-12-25
+  clause: "As openai-chatgpt."
+  train: unclear
+
+flux2-klein-4b:
+  provider: Black Forest Labs (FLUX.2 klein 4B, Apache-2.0)
+  terms: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+  checked: 2026-12-25
+  clause: "Apache-2.0 weights; no restriction on training with outputs (outputs made with a dpvd LoRA inherit the LoRA's sources)."
+  train: allowed

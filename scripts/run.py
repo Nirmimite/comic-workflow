@@ -223,6 +223,16 @@ def main():
     if not cmd:
         ap.error("missing command after --")
 
+    if any(Path(c).name == "mflux-train" for c in cmd):  # licence gate before any run record or training starts
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from licence_gate import train_preflight
+        cfgs = [c.split("=", 1)[1] for c in cmd if c.startswith("--config=")]
+        cfgs += [cmd[i + 1] for i, c in enumerate(cmd[:-1]) if c == "--config"]
+        bare = sum(c == "--config" for c in cmd)  # a trailing bare --config also counts
+        if len(cfgs) != 1 or bare + sum(c.startswith("--config=") for c in cmd) != 1 or any(
+                c.startswith("--con") and c != "--config" and not c.startswith("--config=") for c in cmd):
+            raise SystemExit("licence gate: mflux-train needs exactly one --config (no abbreviations); refusing")
+        train_preflight(cfgs[0])
     run_id = f"{dt.datetime.now():%Y%m%d-%H%M%S}-{a.name}"
     run_dir = ROOT / "runs" / run_id
     run_dir.mkdir(parents=True)

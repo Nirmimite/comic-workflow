@@ -151,8 +151,12 @@ paths of the comic-workflow repo (github.com/Nirmimite/comic-workflow), so the i
 inside this dataset. Absolute paths inside JSON records were made repo-relative when staged.
 
 **Where the images come from:** local models (FLUX.2 klein 4B + a LoRA trained partly on third-party generator
-outputs, and FLUX 3 Klein); `data/refs/` are crops of the published comics. See the dpvd-dataset repo for the training
-set's per-image provenance manifest; consult each source's provider terms.
+outputs, and FLUX 3 Klein); `data/refs/` are crops of the published comics. The training set's per-image provenance is
+`data/train-manifests/train-data-A6-provenance.jsonl` in the comic-workflow repo (the LoRAs and training images are not
+distributed; see the report's limitations); consult each source's provider terms.
+
+**Not for training.** Many images here are outputs of FLUX 3 Image Klein, of LoRAs trained on restricted generator
+outputs, or crops of AI-made comic art. Do not use them to train or improve image models.
 
 ## Label provenance
 - `labeller` starting with `claude-visual`: labels by Claude from contact sheets/crops, NOT human labels. Blinding is
@@ -185,7 +189,7 @@ set's per-image provenance manifest; consult each source's provider terms.
   by the model, subject to the Qualifying User exception in section 2(a) and the conditions in section 2(e). Section
   4(b) prohibits using the model, its derivatives, or their outputs or results to improve another AI model that
   performs any function similar to a FLUX Model or derivative; this also applies to non-commercial training.
-  FLUX.2 klein 4B outputs come from an Apache-2.0 model, run with or without a dpvd LoRA (see its card).
+  FLUX.2 klein 4B is Apache-2.0; the dpvd LoRAs used in many runs are withheld (see above).
 - **Characters.** Dev Panda and Vibe Dragon are the author's characters. Any separate character permissions must be obtained from the
   relevant rights holder. Not legal advice.
 """
