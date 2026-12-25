@@ -1249,3 +1249,20 @@ His answers ("yes / yes / yes (same as the prev paper)") covered three things:
 - `blind_label_server.py` and `blind_label_score.py` take `--set` (paper-blind outputs unchanged, checked byte for byte). Page: http://127.0.0.1:8769/ (`--set prod-blind --port 8769`).
 - Claude labelled all 64 blind first (`notes/figures/prod-blind-claude.jsonl`, claude-visual), the same review workflow as the paper round. Results stay out of the journal until Anuj has reviewed, so they cannot steer his labels. One image (e07 s7, new arm) is byte-identical to a paper-round image.
 - Codex prodblind r1 FAIL (the page served only bNN image names; fixed), r2 PASS.
+
+### prod-blind results (after Anuj labelled all 64; he said "labelled all")
+
+Scored with `blind_label_score.py --set prod-blind` -> `notes/figures/prod-blind-results.md` (author) and `prod-blind-claude-results.md` (claude-visual). Author's final verdicts; every one of the 64 was reviewed starting from Claude's blind label (none independent). He changed 6 verdicts (p16 usable->reject, p17 fix->reject, p21 fix->reject, p43, p55, p59 usable->fix) and the check ticks on 2 rows (p16, p17); the canon-check table is therefore mostly Claude's ticks (e.g. "Dragon has 4 hands" on p21 and p36 is in his note, not in the anatomy tick).
+
+| arm | panels | usable | fix | reject |
+|---|---|---|---|---|
+| old (A5 LoRA singles, FLUX 3 + boxes two-shots) | singles 12 | 6 | 4 | 2 |
+| new (FLUX.2 klein 4B, no LoRA, long prompt) | singles 12 | 3 | 8 | 1 |
+| old | two-shots 20 | 14 | 6 | 0 |
+| new | two-shots 20 | 7 | 6 | 7 |
+
+- Paired by cell (usable > fix > reject), new vs old: singles 3 better / 4 worse / 5 equal (no clear difference); two-shots 3 / 12 / 5 (exact two-sided sign test on the 15 untied pairs p = 0.035); all 32 cells 6 / 16 / 10 (p = 0.052). Small sample, one rater reviewing AI suggestions.
+- The cost of the Apache-only switch is in two-shots: 7 of 20 new two-shots rejected, none of the old. Failure modes: character blending (both characters panda-dragon hybrids: e11 at both seeds), Dragon wearing a hoodie (e08 at both seeds, e14 s42), Panda with a dragon tail (e08), Dragon with four hands (e13 s7; also noted on e13 s42, rated fix, anatomy box left ticked on both), a wing-like fin (e12 s42). Five of the seven rejects are dragon-left scenarios (e08, e11, e14). The old two-shot arm used FLUX 3 bounding boxes, which the new setup cannot use.
+- Singles: fewer usable as is (3 vs 6) but more fixable, and both old single rejects (e01 tea pouring, seeds 3 and 4) were not rejects in the new arm; the new arm's one single reject is e06 s4 (p17, 'looks like baby panda').
+- Claude's blind labels alone gave the same direction (two-shots: new 8/6/6, old 14/6/0).
+- Codex prodblind-results: PASS WITH NITS (failure-mode attribution, singles sentence); both applied.
