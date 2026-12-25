@@ -14,6 +14,9 @@ ap.add_argument("--guidance", type=float, nargs="+", default=[1.0, 3.5, 5.0])
 ap.add_argument("--steps", type=int, default=28); ap.add_argument("--seed", type=int, default=42)
 a = ap.parse_args()
 prompts = [(ROOT / f"train/data-A2/preview_{i}.txt").read_text().strip() for i in (1, 2, 3, 4)]
+import sys; sys.path.insert(0, str(Path(__file__).resolve().parent))  # noqa: E401,E702
+from licence_gate import adapter_sources, enforce_rows  # noqa: E402  the LoRA must pass the licence gate
+enforce_rows(adapter_sources(a.lora), Path(a.lora).name)
 m = Flux2Klein(quantize=8, model_config=ModelConfig.flux2_klein_base_4b(), lora_paths=[a.lora], lora_scales=[1.0])
 out = Path(a.out); out.mkdir(parents=True, exist_ok=True); S = 320
 sheet = Image.new("RGB", (S * 4 + 60, S * len(a.guidance)), "white"); d = ImageDraw.Draw(sheet)

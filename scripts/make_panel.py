@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 """Production panel generator: text-free panel art for the existing compositor.
 
-Routing (from the Stage 1/3 evals, see notes/journal.md 2026-12-14):
-  single-character panel -> FLUX.2 klein 4B q8 + A5 LoRA + 2 reference crops, short caption-style prompt with class
-                            nouns ("short3"); ~18 s/img, best single identity (0.349 margin).
-  two-shot panel         -> FLUX 3 Image Klein q8 + reference crops + canon paragraphs + bounding boxes (if given);
-                            ~85 s/img, dragon identity 0.42-0.45 vs 0.30 for the LoRA.
+Routing since 2026-12-25 (Apache-2.0 only; notes/journal.md): every panel -> FLUX.2 klein 4B q8 (distilled, 4 steps),
+no LoRA, 2 reference crops per character and the long canon prompt (the paper sweep's no-LoRA long-prompt arm: in the
+author's blind labels 2 usable / 5 fix / 1 reject and no forbidden wings, against 0 / 6 / 2 and wings on 3 of 6 Dragons
+for the short prompt; the automated sweep placement proxy favoured the short prompt, 70/70 vs 52/70, while the blind
+side-placement check went the other way, 2/4 vs 3/4). Bounding boxes in a spec are ignored (FLUX 3 only).
+Before: singles used the A5 LoRA and two-shots FLUX 3 Image Klein; both are retired (licence terms).
 One model is loaded at a time (24 GB machine). Run through run.py for telemetry:
 
   run.py --project dpvd-prod --group panels --name demo --watch-dir '{run_dir}/out' -- \
@@ -37,8 +38,8 @@ from gen_batch import build_prompt, load, peak_gb, reset_peak  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 LORA = CAST.lora  # the cast's single-character LoRA (casts/<cast>/cast.yaml)
 ROUTES = {
-    "single": {"model": "flux2-4b", "q": 8, "steps": 4, "lora": LORA},
-    "duo": {"model": "flux3", "q": 8, "steps": 16, "lora": None},
+    "single": {"model": "flux2-4b", "q": 8, "steps": 4, "lora": LORA},  # LORA is None for this cast (cast.yaml)
+    "duo": {"model": "flux2-4b", "q": 8, "steps": 4, "lora": None},
 }
 
 
@@ -47,10 +48,13 @@ def route_of(p):
 
 
 def prompt_of(p, canon, route):
+    if not LORA:  # no LoRA: the long canon prompt (triggers mean nothing to the base model); no bbox (FLUX 3 only)
+        sc = {"char": p["chars"][0] if route == "single" else "duo", "text": p["text"]}
+        return build_prompt(sc, canon, use_bbox=False)
     if route == "single":
         return ", ".join([CAST.trigger(p["chars"][0]), CAST.style, p["text"].rstrip(".")]) + ", " + CAST.negative_tail
-    sc = {"char": "duo", "text": p["text"], "bbox": p.get("bbox")}
-    return build_prompt(sc, canon, use_bbox=bool(p.get("bbox")))
+    sc = {"char": "duo", "text": p["text"]}  # two-shots run on the 4B model too, which takes no boxes
+    return build_prompt(sc, canon, use_bbox=False)
 
 
 def contact(out: Path, items):
@@ -116,7 +120,7 @@ def main():
             img.image.save(out / f"{stem}.png")
             meta = {"panel": p["id"], "route": route, "model": R["model"], "q": R["q"], "steps": R["steps"],
                     "lora": cast_rel(R["lora"]), "chars": p["chars"],
-                    "refs": refs, "bbox": bool(p.get("bbox")) and route == "duo", "seed": seed, "size": [w, h],
+                    "refs": refs, "bbox": False, "seed": seed, "size": [w, h],
                     "prompt": prompt, "image_s": round(dt, 2), "mlx_peak_gb": round(peak_gb(), 2), "spec": str(a.spec)}
             (out / f"{stem}.json").write_text(json.dumps(meta, indent=2))
             done.append((stem, route))

@@ -32,6 +32,8 @@ def main():
     ap.add_argument("--seed", type=int, default=3)
     ap.add_argument("--only", nargs="*", help="substring filters on crop file names")
     a = ap.parse_args()
+    raise SystemExit("cleanup_crops.py used FLUX 3 Image Klein, which is retired from this pipeline (FLUX 3 Image Klein licence 4(b)/8(a), notes/journal.md 2026-12-25); "
+                     "remove lettering with FLUX.2 klein 4B edits or by hand")
     import mlx.core as mx
     from mflux.models.common.config import ModelConfig
     from mflux.models.flux3.variants import Flux3KleinEdit

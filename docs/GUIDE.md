@@ -355,6 +355,12 @@ Tail tip to nearest speaker pixel, in panel widths (tolerance 0.03): p1 0.012, p
 
 ## 5. Where things stand (latest results)
 
+**Since 2026-12-25 the pipeline runs on FLUX.2 klein 4B (Apache-2.0) only, with no LoRA.** FLUX 3 Image Klein's licence
+(section 4(b)) forbids using its outputs to improve a similar model, and every dpvd LoRA was trained on them and on other
+restricted generator outputs; under section 8 a breach ends that licence. `make_panel.py`, `iterate.py` and layered plates use
+the base 4B model with reference crops and the long canon prompt; `gen_batch.load()` refuses FLUX 3 and any LoRA that fails
+the licence gate (`scripts/licence_gate.py`, `data/source-terms.yaml`). The results below describe the earlier experiments.
+
 - **Context r2 is a proof, not a finished comic.**
   - Rendered: `runs/stage4/episodes/2026-12-18-context-r2-proof/`.
   - **Pending:**

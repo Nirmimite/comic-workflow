@@ -2,7 +2,7 @@
 """Layered panels Phase 1 (notes/plan-layered-panels.md + Codex revision): is a layered P3 as coherent as a generated one?
 
 Steps (one model in memory at a time; queue: scripts/queue_layers_phase1.sh):
-  flux3    --out D   FLUX 3 plates (P3 scene, no characters, 2 seeds) + 2 control regenerations of P3 (its own prompt and
+  flux3    --out D   RETIRED 2026-12-25 (licence terms; refused by gen_batch.load). Was: FLUX 3 plates (P3 scene, no characters, 2 seeds) + 2 control regenerations of P3 (its own prompt and
                      refs, seeds 2/3; outpaint + tone happen in the queue like the real P3)
   plates4b --out D   4B + A5 plates (short3-style prompt, P3 background crop as reference, 2 seeds)
   compose  --out D   judge (LOOP_JUDGE) head boxes on P3 and on the two Phase-0 layers; head-matched placement, explicit
@@ -106,12 +106,13 @@ def cmd_flux3(out):
 
 
 def cmd_plates4b(out):
-    m = load("flux2-4b", 8, str(LORA))
+    m = load("flux2-4b", 8, str(LORA) if LORA else None)
     (out / "plates").mkdir(exist_ok=True)
-    prompt = "dpvdstyle, " + SCENE.rstrip(".") + ", no logos"
+    # with a LoRA: its short caption style; without (this cast since 2026-12-25): the scene and style paragraphs
+    prompt = "dpvdstyle, " + SCENE.rstrip(".") + ", no logos" if LORA else SCENE + " " + STYLE
     for s in SEEDS:
         gen(m, prompt, [bg_ref(out)], s, out / "plates" / f"plate-4b__s{s}.png",
-            {"model": "flux2-4b", "q": 8, "lora": str(LORA.relative_to(ROOT)), "kind": "plate"}, out, 4)
+            {"model": "flux2-4b", "q": 8, "lora": str(LORA.relative_to(ROOT)) if LORA else None, "kind": "plate"}, out, 4)
 
 
 def place_layer(L: Image.Image, x0: int, y0: int):
@@ -278,7 +279,7 @@ def masks(manifest, kind, root=ROOT, size=None):
 
 def cmd_harmonize(out):
     from iterate import tone_to
-    model = load("flux2-4b", 8, str(LORA))
+    model = load("flux2-4b", 8, str(LORA) if LORA else None)
     for mp in sorted((out / "compose").glob("*__layers.json")):
         man = json.loads(mp.read_text())
         base = mp.with_name(mp.name.replace("__layers.json", "__none.png"))

@@ -301,8 +301,8 @@ def pick_sheet(p, d, out):
 
 
 def step_plates(p, d):
-    run(f"lp-{p['id']}-plates", "layered production: FLUX 3 plates",
-        [PY, "scripts/layers_phase1.py", "flux3", "--scene", str(d / "scene.yaml"), "--out", str(d / "layers")])
+    run(f"lp-{p['id']}-plates", "layered production: FLUX.2 klein 4B plates (FLUX 3 retired 2026-12-25)",
+        [PY, "scripts/layers_phase1.py", "plates4b", "--scene", str(d / "scene.yaml"), "--out", str(d / "layers")])
 
 
 def step_compose(p, d):

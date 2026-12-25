@@ -68,7 +68,9 @@ class Tools:
         self.target_box = {}  # candidate -> box of the object a "remove" instruction targets
 
     def generator(self, kind="edit4b"):
-        """One image model in memory at a time: 'edit4b' (FLUX.2 klein 4B + A5, edit) or 'flux3' (FLUX 3 Klein)."""
+        """One image model in memory. Since 2026-12-25 both kinds are FLUX.2 klein 4B (Apache-2.0) with the cast's LoRA,
+        which is None for this cast; 'flux3' (FLUX 3 Klein) is retired (licence terms) and maps to the same model."""
+        kind = "edit4b"
         if getattr(self, "gen_kind", None) != kind:
             import gc
             import mlx.core as mx
@@ -76,7 +78,7 @@ class Tools:
             self.gen = None
             gc.collect()
             (getattr(mx, "clear_cache", None) or mx.metal.clear_cache)()
-            self.gen = load("flux2-4b", 8, str(LORA) if LORA else None) if kind == "edit4b" else load("flux3", 8, None)
+            self.gen = load("flux2-4b", 8, str(LORA) if LORA else None)
             self.gen_kind = kind
         return self.gen
 
@@ -160,13 +162,13 @@ class Tools:
                 bbox.append({"id": c, "bbox": [int(b[1] * 1000), int(b[0] * 1000), int(b[3] * 1000), int(b[2] * 1000)],
                              "desc": d})
         sc = {"char": "duo" if len(chars) > 1 else chars[0], "text": f"{scene} {turn}", "bbox": bbox}
-        prompt = build_prompt(sc, CAST.canon, use_bbox=len(chars) > 1)
+        prompt = build_prompt(sc, CAST.canon, use_bbox=False)  # bbox was FLUX 3 only
         refs = [self.facing_ref(who, side)] + [str(CAST.refs_dir / f"{x}.png") for c in chars if c != who
                                                for x in CAST.refs[c][:1]]
         img = Image.open(src)
         t = time.time()
-        r = self.generator("flux3").generate_image(seed=seed, prompt=prompt, image_paths=refs, width=img.width,
-                                                   height=img.height, num_inference_steps=16)
+        r = self.generator().generate_image(seed=seed, prompt=prompt, image_paths=refs, width=img.width,
+                                            height=img.height, num_inference_steps=4)
         r.image.save(out)
         out.with_suffix(".prompt.txt").write_text(prompt)
         return round(time.time() - t, 2)

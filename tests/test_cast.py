@@ -98,10 +98,11 @@ def main():
     import iterate
     for k in ("POSE_REFS", "NAME", "ANATOMY"):
         check(f"iterate.{k}", getattr(iterate, k) == getattr(it_old, k))
-    check("iterate.LORA", iterate.LORA == it_old.LORA)
+    # the cast's LoRA was retired on 2026-12-25 (licence gate); the old value was the A5 adapter
+    check("iterate.LORA retired (None; was A5)", iterate.LORA is None and str(it_old.LORA).endswith("A5-step0001320.safetensors"))
     mp_old = old_module(a.old_ref, "scripts/make_panel.py", "make_panel_old", tmp)
     import make_panel
-    check("make_panel.LORA", make_panel.LORA == mp_old.LORA)
+    check("make_panel.LORA retired (None; was A5)", make_panel.LORA is None and str(mp_old.LORA).endswith("A5-step0001320.safetensors"))
     cov = yaml.safe_load((ROOT / "data/coverage.yaml").read_text())
     check("cast canon/refs = coverage.yaml", CAST.canon == cov["canon"] and CAST.refs == cov["refs"])
     check("iterate --chars choices", CAST.ids == ["panda", "dragon"])
@@ -119,7 +120,7 @@ def main():
             if gen_batch.eval_prompt(sc, CAST.canon, CAST.refs, ns_) != old_eval_prompt(sc, cov["canon"], cov["refs"], ns_, gb_old.build_prompt):
                 bad += 1
     check(f"gen_batch eval prompts ({n} scenario x flag cases)", bad == 0, f"{bad} differ")
-    n = bad = 0
+    n = bad = bad_nolora = 0
     for spec in sorted(glob.glob("production/*.yaml")):
         for p in (yaml.safe_load(open(spec)) or {}).get("panels", []):
             if "chars" not in p or "text" not in p:
@@ -128,9 +129,17 @@ def main():
                 if route == "single" and len(p["chars"]) != 1:
                     continue
                 n += 1
-                if make_panel.prompt_of(p, CAST.canon, route) != mp_old.prompt_of(p, cov["canon"], route):
+                make_panel.LORA = mp_old.LORA  # with a LoRA configured: singles unchanged; two-shots drop the boxes
+                want = mp_old.prompt_of(p, cov["canon"], route) if route == "single" else \
+                    gb_old.build_prompt({"char": "duo", "text": p["text"]}, cov["canon"], False)
+                if make_panel.prompt_of(p, CAST.canon, route) != want:
                     bad += 1
-    check(f"make_panel prompts ({n} production panels x routes)", n > 0 and bad == 0, f"{bad} differ")
+                make_panel.LORA = None  # this cast now: the long canon prompt, no bbox
+                sc = {"char": p["chars"][0] if route == "single" else "duo", "text": p["text"]}
+                if make_panel.prompt_of(p, CAST.canon, route) != gb_old.build_prompt(sc, cov["canon"], False):
+                    bad_nolora += 1
+    check(f"make_panel prompts with a LoRA: singles as before, two-shots without boxes ({n})", n > 0 and bad == 0, f"{bad} differ")
+    check(f"make_panel prompts without a LoRA = long canon prompt, no bbox ({n})", n > 0 and bad_nolora == 0, f"{bad_nolora} differ")
     instr = set()
     for f in glob.glob("runs/**/loop.jsonl", recursive=True):
         for line in open(f):

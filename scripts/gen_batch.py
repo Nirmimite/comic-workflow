@@ -68,7 +68,17 @@ def eval_prompt(sc: dict, canon: dict, refs: dict, a) -> tuple[str, list[str]]:
     return prompt, r
 
 
+RETIRED = {"flux3": "FLUX 3 Image Klein licence 4(b)/8(a), notes/journal.md 2026-12-25"}  # models the pipeline no longer loads
+
+
 def load(model: str, q: int | None, lora=None, lora_scale=1.0, txt2img=False):
+    """Load one image model. Refuses retired models and any LoRA whose training data does not pass the licence gate
+    (scripts/licence_gate.py; no dpvd LoRA does)."""
+    if model in RETIRED:
+        raise SystemExit(f"{model} is retired from this pipeline ({RETIRED[model]}); use flux2-4b (Apache-2.0)")
+    if lora:
+        from licence_gate import adapter_sources, enforce_rows
+        enforce_rows(adapter_sources(lora), Path(lora).name)
     from mflux.models.common.config import ModelConfig
     variant, factory, _ = MODELS[model]
     cfg = getattr(ModelConfig, factory)()

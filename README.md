@@ -11,6 +11,12 @@ mostly by the coding agent.
 
 ## Results in brief
 
+**Since 2026-12-25 the pipeline runs on FLUX.2 klein 4B (Apache-2.0) only, with no LoRA.** FLUX 3 Image Klein's licence
+(section 4(b)) forbids using its outputs to improve a similar model, and every dpvd LoRA was trained on them and on other
+restricted generator outputs; under section 8 a breach ends that licence. `make_panel.py`, `iterate.py` and layered plates use
+the base 4B model with reference crops and the long canon prompt; `gen_batch.load()` refuses FLUX 3 and any LoRA that fails
+the licence gate (`scripts/licence_gate.py`, `data/source-terms.yaml`). The results below describe the earlier experiments.
+
 | Panel type | Approach | Result |
 |---|---|---|
 | Single character | FLUX.2 klein 4B + our LoRA (trained locally, 512², rank 16) + reference crops, short caption-style prompts | A5 with references: identity margin 0.349, the best of our LoRA checkpoints (Qwen-Image's 0.353 was too heavy for production) |

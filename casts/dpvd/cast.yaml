@@ -11,7 +11,9 @@ coverage: data/coverage.yaml
 refs_dir: data/refs            # reference crops: <refs_dir>/<name>.png
 
 # The single-character LoRA (FLUX.2 klein 4B). make_panel.py and iterate.py load it; export provenance records it.
-lora: train/loras/A5-step0001320.safetensors
+# None since 2026-12-25: every dpvd LoRA was trained on images whose generators' terms restrict that use (licence gate,
+# data/source-terms.yaml). Was: train/loras/A5-step0001320.safetensors.
+lora: null
 
 # The held-out eval set (gen_batch.py, eval/score.py); its character and bbox ids must be this cast's ids.
 eval_prompts: eval/prompts.yaml
