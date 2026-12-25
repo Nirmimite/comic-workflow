@@ -3,6 +3,7 @@
 
   publish_hf.py lora    [--repo nirmimite/dpvd-lora]     # train/loras/*.safetensors + train/configs/*.json + card
   publish_hf.py dataset [--repo nirmimite/dpvd-dataset]  # train/data-A6 (png + txt) + provenance + build log + card
+  publish_hf.py {lora,dataset} --card-only               # replace README.md only (files unchanged)
 
 Repos are created PRIVATE and stay private: this script never changes visibility (do that on the Hub, as a decision).
 The cards state each image's origin and point to the applicable provider terms per image source
@@ -17,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 LORA_CARD = """---
+license: cc-by-nc-4.0
 base_model: black-forest-labs/FLUX.2-klein-base-4B
 tags: [lora, mflux, flux2-klein, comics]
 ---
@@ -40,9 +42,10 @@ Use with the distilled FLUX.2 klein 4B in edit mode with 2 reference crops and a
 and 209 images from third-party generators via OpenRouter (Hunyuan 105, Nano Banana 3 95, FLUX 3.1 5, Seedream 4),
 each approved by hand. Per-image origin: the dpvd-dataset repo.
 
+**Technical report:** the paper describing these experiments is `paper/dpvd-local-comic-art.pdf` in the dpvd-eval dataset (https://huggingface.co/datasets/nirmimite/dpvd-eval/blob/main/paper/dpvd-local-comic-art.pdf).
+
 ## Licence and terms
-- **Proposed licence** for the author's licensable contributions to the adapter weights: CC BY-NC 4.0, pending
-  author approval. The training configs (`configs/`) and the training and inference scripts (comic-workflow repo) are
+- **Licence** for the author's licensable contributions to the adapter weights: CC BY-NC 4.0. The training configs (`configs/`) and the training and inference scripts (comic-workflow repo) are
   Apache-2.0.
   The base model, FLUX.2 klein base 4B, is Apache-2.0.
 - **Characters.** Dev Panda and Vibe Dragon are the author's characters. Any separate character permissions must be obtained from the
@@ -61,6 +64,7 @@ each approved by hand. Per-image origin: the dpvd-dataset repo.
 """
 
 DATASET_CARD = """---
+license: cc-by-nc-4.0
 tags: [comics, lora-training, image-captioning]
 ---
 # dpvd-dataset
@@ -72,9 +76,11 @@ caption, drop reason) and the build log (`captions-A6.jsonl`, including the 95 d
 Origins of the kept images: comic crops 40 (26 from published episodes and 14 from drafts), local FLUX 3 21, Hunyuan 105, Nano Banana 3 95, FLUX 3.1 5,
 Seedream 4. Check the `origin` and `model` columns before reuse.
 
+**Technical report:** the paper describing these experiments is `paper/dpvd-local-comic-art.pdf` in the dpvd-eval dataset (https://huggingface.co/datasets/nirmimite/dpvd-eval/blob/main/paper/dpvd-local-comic-art.pdf).
+
 ## Licence and terms
-- **Proposed licence** for the author's licensable contributions (the selection, captions, provenance records, and the
-  author's licensable contributions to the comic crops): CC BY-NC 4.0, pending author approval.
+- **Licence** for the author's licensable contributions (the selection, captions, provenance records, and the
+  author's licensable contributions to the comic crops): CC BY-NC 4.0.
 - **Characters.** Dev Panda and Vibe Dragon are the author's characters. Any separate character permissions must be obtained from the
   relevant rights holder.
 - **Image sources.** Consult the applicable provider terms for each image source (`origin` and `model` columns).
@@ -109,6 +115,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["lora", "dataset"])
     ap.add_argument("--repo")
+    ap.add_argument("--card-only", action="store_true")
     a = ap.parse_args()
     from huggingface_hub import HfApi
     api = HfApi()
@@ -116,14 +123,22 @@ def main():
     stage.mkdir(parents=True, exist_ok=True)
     if a.what == "lora":
         repo, kind, card = a.repo or "nirmimite/dpvd-lora", "model", LORA_CARD
+    else:
+        repo, kind, card = a.repo or "nirmimite/dpvd-dataset", "dataset", DATASET_CARD
+    (stage / "README.md").write_text(card)
+    if a.card_only:
+        api.upload_file(path_or_fileobj=str(stage / "README.md"), path_in_repo="README.md", repo_id=repo, repo_type=kind,
+                        commit_message="Card: licence and report link")
+        info = api.repo_info(repo, repo_type=kind)
+        print(json.dumps({"repo": repo, "card": "updated", "private": info.private}))
+        return
+    if a.what == "lora":  # local files are needed only for a full upload
         local = {f"loras/{p.name}": p for p in sorted((ROOT / "train/loras").glob("*.safetensors"))}
         local |= {f"configs/{p.name}": p for p in sorted((ROOT / "train/configs").glob("*.json"))}
     else:
-        repo, kind, card = a.repo or "nirmimite/dpvd-dataset", "dataset", DATASET_CARD
         local = {f"data/{p.name}": p for p in sorted((ROOT / "train/data-A6").iterdir()) if p.suffix in (".png", ".txt")}
         local["train-data-A6-provenance.jsonl"] = ROOT / "data/train-manifests/train-data-A6-provenance.jsonl"
         local["captions-A6.jsonl"] = ROOT / "data/captions-A6.jsonl"
-    (stage / "README.md").write_text(card)
     api.create_repo(repo, repo_type=kind, private=True, exist_ok=True)
     if not api.repo_info(repo, repo_type=kind).private:
         print(f"note: {repo} is already public; uploading without changing visibility")

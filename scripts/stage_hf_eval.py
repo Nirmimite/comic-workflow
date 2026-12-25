@@ -3,7 +3,8 @@
 relative paths so every label's image path resolves inside the dataset.
 
   stage_hf_eval.py            # copy + MANIFEST.jsonl (path, bytes, sha256, why) + size summary
-  stage_hf_eval.py --upload   # then create the dataset repo nirmimite/dpvd-eval (new repos start private) and upload the folder
+  stage_hf_eval.py --paper PDF            # also stage the report PDF (built in the private paper repo) as paper/
+  stage_hf_eval.py --paper PDF --upload   # then create the dataset repo nirmimite/dpvd-eval (new repos start private) and upload the folder
 
 Contents: label files (notes/figures/*.jsonl; claude-visual vs Anuj's verbatim calls), every image a label points to,
 the loop.jsonl of each labelled run (judge verdicts, prompts) and its start image, blind sheets + blind keys, layer
@@ -18,11 +19,13 @@ import re
 import shutil
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = None  # a fresh, atomically created folder per invocation (main); never reused (Codex 2026-12-19)
 REPO = "nirmimite/dpvd-eval"
+PAPER = "paper/dpvd-local-comic-art.pdf"
 TEXT = {".json", ".jsonl", ".md", ".txt", ".yaml", ".sh", ".log"}
 # absolute checkout paths (any machine, any earlier location of the repo) stripped from staged text records
 LOCAL_PREFIX = re.compile(rb"(?:/Users|/home)/[^\"\s]*?/comic-workflow/")
@@ -31,6 +34,32 @@ LOCAL_PREFIX = re.compile(rb"(?:/Users|/home)/[^\"\s]*?/comic-workflow/")
 def rel(p):
     p = str(p)
     return p.split("comic-workflow/", 1)[-1] if "comic-workflow/" in p else p
+
+
+def pdf_streams(data):
+    """Inflated contents of every Flate stream in a PDF (paths can hide there from a raw byte scan). Each `stream`
+    keyword with any end-of-line is tried; the decompressor stops at the end of the zlib data, so the delimiter
+    before `endstream` does not matter."""
+    out = []
+    for m in re.finditer(rb"stream(?:\r\n|\r|\n)", data):
+        try:
+            out.append(zlib.decompressobj().decompress(data[m.end():]))
+        except zlib.error:
+            pass
+    return out
+
+
+def is_pdf(data):
+    """Structural sanity check, not a full parser (the input is the author's own pdflatex build): PDF header, a
+    trailer whose startxref offset lands on a cross-reference table or an indirect object, and a document catalog."""
+    m = re.search(rb"startxref\s+(\d+)\s+%%EOF\s*$", data[-1024:])
+    if data[:5] != b"%PDF-" or not m:
+        return False
+    at = data[int(m.group(1)):]
+    if not (at.startswith(b"xref") or re.match(rb"\d+\s+\d+\s+obj\b", at)):
+        return False
+    cat = re.compile(rb"/Type\s*/Catalog")  # the catalog may sit in a compressed object stream
+    return bool(cat.search(data) or any(map(cat.search, pdf_streams(data))))
 
 
 def collect():
@@ -112,7 +141,7 @@ def collect():
 
 
 README = """---
-license: other
+license: cc-by-nc-4.0
 tags: [comics, image-editing, evaluation, ai-labels]
 ---
 # dpvd-eval
@@ -146,11 +175,11 @@ set's per-image provenance manifest; consult each source's provider terms.
   `notes/figures/paper-seeds.{md,json}`; rerun check: `notes/figures/paper-determinism/`; queue log with input
   sha256s: `runs/queue-paper-seeds.log`. Scores are automatic (DINOv2/CLIP/Lab), not labels.
 - `scripts/queue_*.sh`: the exact instruction lists and commands.
-- `MANIFEST.jsonl`: path, bytes, sha256 (of the staged file), why each file is included.
+{paper_line}- `MANIFEST.jsonl`: path, bytes, sha256 (of the staged file), why each file is included.
 
 ## Licence and terms
-- **Proposed licence** for the author's licensable contributions (labels, scores, notes and records): CC BY-NC 4.0,
-  pending author approval. Scripts are Apache-2.0 in the comic-workflow repo.
+- **Licence** for the author's licensable contributions (labels, scores, notes, records{paper_lic}): CC BY-NC 4.0.
+  Scripts are Apache-2.0 in the comic-workflow repo.
 - **Image sources.** Consult the applicable provider terms for each image source. FLUX 3 Image Klein outputs
   (two-shots, background plates) are covered by its FLUX Kommunity License. Section 4(a) of its FLUX Kommunity License (https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/3b767ff9b5261d71645e2ec49d87d298d955238d/LICENSE.md) restricts commercial or production use of data produced
   by the model, subject to the Qualifying User exception in section 2(a) and the conditions in section 2(e). Section
@@ -165,28 +194,42 @@ set's per-image provenance manifest; consult each source's provider terms.
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--upload", action="store_true")
+    ap.add_argument("--paper", type=Path, help="report PDF, staged as " + PAPER)
     a = ap.parse_args()
+    if a.upload and not a.paper:
+        raise SystemExit("--upload needs --paper: the card lists the report PDF")
     global OUT
     (ROOT / "runs").mkdir(exist_ok=True)  # git-ignored; absent on a clean checkout
     OUT = Path(tempfile.mkdtemp(prefix=f"hf-eval-staging-{time.strftime('%Y%m%d-%H%M%S')}-", dir=ROOT / "runs"))
     want = collect()
     rows = []
+    src_of = {p: ROOT / p for p in want}
+    if a.paper:
+        pdf = a.paper.read_bytes()  # no PDF library here: check header, catalog and trailer
+        if not is_pdf(pdf):
+            raise SystemExit(f"--paper is not a PDF: {a.paper}")
+        want[PAPER] = "technical report"
+        src_of[PAPER] = a.paper.resolve()
     for p, why in sorted(want.items()):
-        src, dst = ROOT / p, OUT / p
+        src, dst = src_of[p], OUT / p
         dst.parent.mkdir(parents=True, exist_ok=True)
         data = src.read_bytes()
-        if src.suffix in TEXT:  # records written with absolute paths become repo-relative
+        if src.suffix in TEXT and p != PAPER:  # records written with absolute paths become repo-relative (never the PDF)
             data = LOCAL_PREFIX.sub(b"", data)
         dst.write_bytes(data)
         shutil.copystat(src, dst)
         h = hashlib.sha256(data).hexdigest()
         if hashlib.sha256(dst.read_bytes()).hexdigest() != h:  # check the staged bytes
             raise SystemExit(f"staged copy differs: {p}")
-        if src.suffix != ".png" and (b"/Users/" in data or b"/home/" in data):  # every non-image file, not just TEXT
+        if not p.endswith(".png") and (b"/Users/" in data or b"/home/" in data):  # every non-image file, not just TEXT
             raise SystemExit(f"absolute home path left in {p}")
+        if p == PAPER and any(b"/Users/" in s or b"/home/" in s for s in pdf_streams(data)):  # inside compressed objects
+            raise SystemExit(f"absolute home path inside a compressed stream of {p}")
         rows.append({"path": p, "bytes": len(data), "sha256": h, "why": why})
     (OUT / "MANIFEST.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    (OUT / "README.md").write_text(README)
+    staged_pdf = PAPER in want
+    (OUT / "README.md").write_text(README.replace("{paper_line}", f"- [`{PAPER}`]({PAPER}): the technical report on these experiments (also to be posted on SSRN).\n" if staged_pdf else "")
+                                     .replace("{paper_lic}", " and the report PDF" if staged_pdf else ""))
     staged = {str(f.relative_to(OUT)) for f in OUT.rglob("*") if f.is_file()}
     expected = {r["path"] for r in rows} | {"README.md", "MANIFEST.jsonl"}
     if staged != expected:  # exact inventory: nothing extra, nothing missing
