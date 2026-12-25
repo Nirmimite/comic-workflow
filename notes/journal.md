@@ -1242,3 +1242,10 @@ His answers ("yes / yes / yes (same as the prev paper)") covered three things:
 - tests/test_cast.py: the LoRA equivalence checks now assert the retirement (None, was A5); with a LoRA configured, single prompts are unchanged and two-shot prompts drop the boxes (the 4B model takes none); without one, every prompt is the long canon prompt.
 - Codex apache r1 FAIL: `preview_guidance_probe.py` loaded a LoRA directly (now gated); `production/007-finish.sh` passed A5 to outpaint (removed); a configured-LoRA two-shot could still carry boxes (removed); placement attribution corrected.
 - Codex apache r2 PASS WITH NITS (nit applied: layers_phase1 usage marks the flux3 command retired).
+
+## 2026-12-25: blind check of the Apache-only production (prod-blind)
+
+- Anuj said "yes" to a 4B-only quality check. The new production setup equals the paper sweep's no-LoRA long-prompt arm (same model, steps, refs, prompt, seeds), so no images were generated. `scripts/build_prod_blind.py` pairs it with the old production on the same cells: singles e01-e06 at seeds 3 and 4 (old: A5 LoRA, short prompt), two-shots e07-e16 at seeds 7 and 42 (old: FLUX 3 with boxes, 16 steps). 32 cells x 2 arms = 64 images under ids p01-p64 (RNG seed 20261225); key in `runs/prod-blind/` (not in git).
+- `blind_label_server.py` and `blind_label_score.py` take `--set` (paper-blind outputs unchanged, checked byte for byte). Page: http://127.0.0.1:8769/ (`--set prod-blind --port 8769`).
+- Claude labelled all 64 blind first (`notes/figures/prod-blind-claude.jsonl`, claude-visual), the same review workflow as the paper round. Results stay out of the journal until Anuj has reviewed, so they cannot steer his labels. One image (e07 s7, new arm) is byte-identical to a paper-round image.
+- Codex prodblind r1 FAIL (the page served only bNN image names; fixed), r2 PASS.

@@ -3,6 +3,7 @@
 
   blind_label_score.py                       # the author's labels -> notes/figures/paper-blind-results.md
   blind_label_score.py --who claude          # Claude's claude-visual labels -> paper-blind-claude-results.md
+  blind_label_score.py --set prod-blind [--who claude]   # another blind set: runs/<set>/blind-key.json, <set>-*.jsonl
 
 Per arm: usable / fix / reject counts over its 8 cells, and the pass rate of each canon check. Paired: for each pair
 of arms, on how many of the 8 shared cells the first is rated better, worse or equal (usable > fix > reject).
@@ -26,10 +27,11 @@ RANK = {"usable": 2, "fix": 1, "reject": 0}
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--who", choices=sorted(WHO), default="anuj")
+    ap.add_argument("--set", default="paper-blind")
     args = ap.parse_args()
-    lab_f, out_f, who = WHO[args.who]
+    lab_f, out_f, who = (x.replace("paper-blind", args.set) for x in WHO[args.who])
     LABELS, OUT = ROOT / "notes/figures" / lab_f, ROOT / "notes/figures" / out_f
-    key = json.loads(KEY.read_text())["key"]
+    key = json.loads((ROOT / "runs" / args.set / "blind-key.json").read_text())["key"]
     lab, rows = {}, []
     for line in LABELS.read_text().splitlines() if LABELS.is_file() else []:
         if line.strip():
@@ -38,8 +40,10 @@ def main():
             rows.append(r)
     done = {b: lab[b] for b in key if b in lab and lab[b].get("overall") in RANK}
     arms = sorted({v["arm"] for v in key.values()})
-    lines = [f"# Blind labels by {who} (7-seed sweep sample)", "",
-             f"{len(done)}/{len(key)} items labelled. 8 cells (scenario, seed) x 8 arms; labeller: {who}, blind to "
+    cells_n, arms_n = len({(v["scenario"], v["seed"]) for v in key.values()}), len({v["arm"] for v in key.values()})
+    title = "7-seed sweep sample" if args.set == "paper-blind" else args.set
+    lines = [f"# Blind labels by {who} ({title})", "",
+             f"{len(done)}/{len(key)} items labelled. {cells_n} cells (scenario, seed) x {arms_n} arms; labeller: {who}, blind to "
              "the arm. Overall: usable as is / needs a fix / reject. Checks: share of that arm's items where the check "
              "was ticked as right (only checks shown for the item's characters).", "",
              "| arm | n | usable | fix | reject |", "|---|---|---|---|---|"]
@@ -75,7 +79,7 @@ def main():
             w, l, e = w + (x > y), l + (x < y), e + (x == y)
         lines.append(f"| {a} | {b} | {w} | {l} | {e} |")
     if args.who == "anuj":
-        cf = ROOT / "notes/figures" / WHO["claude"][0]
+        cf = ROOT / "notes/figures" / WHO["claude"][0].replace("paper-blind", args.set)
         crows = [json.loads(x) for x in cf.read_text().splitlines() if x.strip()] if cf.is_file() else []
         c_at = min((r["at"] for r in crows), default=None)
         claude = {r["id"]: r for r in crows}

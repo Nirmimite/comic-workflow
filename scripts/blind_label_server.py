@@ -3,6 +3,7 @@
 
   blind_label_server.py --build      # sample + copy images under blind ids into runs/paper-blind/ (key kept apart)
   blind_label_server.py              # serve http://127.0.0.1:8767/
+  blind_label_server.py --set prod-blind --port 8769   # another blind set: runs/<set>/, notes/figures/<set>-{anuj,claude}.jsonl
 
 Design: 8 (scenario, seed) cells (2 Panda singles, 2 Dragon singles, 4 two-shots; fixed RNG seed) x the 8 sweep arms =
 64 images, shuffled, shown under blind ids with no run, model or prompt-recipe information. The same cells in every
@@ -246,7 +247,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(json.dumps(latest_labels(CLAUDE)))
         if path == "/api/refs":
             return self._send(json.dumps([f"{x}.png" for c in CAST.ids for x in CAST.refs[c][:2]]))
-        if path.startswith("/img/") and re.fullmatch(r"/img/b\d\d\.png", path):
+        if path.startswith("/img/") and re.fullmatch(r"/img/[a-z]\d\d\.png", path):
             return self._send((OUT / path.lstrip("/")).read_bytes(), "image/png")
         if path.startswith("/ref/") and re.fullmatch(r"/ref/[\w.-]+\.png", path):
             f = CAST.refs_dir / path.split("/")[-1]
@@ -282,11 +283,24 @@ class H(BaseHTTPRequestHandler):
                                "origin": latest_labels().get(r["id"], {}).get("origin")}))
 
 
+def use_set(name):
+    """Point the server at the blind set runs/<name>/ and its label files notes/figures/<name>-{anuj,claude}.jsonl."""
+    global OUT, KEY, ITEMS, LABELS, CLAUDE
+    OUT = ROOT / "runs" / name
+    KEY, ITEMS = OUT / "blind-key.json", OUT / "items.json"
+    LABELS = ROOT / "notes/figures" / f"{name}-anuj.jsonl"
+    CLAUDE = ROOT / "notes/figures" / f"{name}-claude.jsonl"
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--build", action="store_true")
+    ap.add_argument("--build", action="store_true", help="build the paper set (other sets have their own builder)")
+    ap.add_argument("--set", default="paper-blind", help="blind set name (runs/<set>/)")
     ap.add_argument("--port", type=int, default=8767)
     a = ap.parse_args()
+    use_set(a.set)
+    if a.build and a.set != "paper-blind":
+        raise SystemExit("--build only builds paper-blind; build other sets with their own script")
     if a.build:
         return build()
     if not ITEMS.is_file():
