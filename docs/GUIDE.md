@@ -74,7 +74,8 @@ character refs + LoRA ───────┘                                  
 | Single character | FLUX.2 klein 4B q8 + our A5 LoRA + 2 reference crops, short caption-style prompt | ~15–28 s/image |
 | Two characters | FLUX 3 Image Klein q8 + reference crops + bounding boxes | ~85 s |
 
-**Production route: layered panels**
+**Production route: layered panels** (as built through 2026-12-24; since 2026-12-25 the models changed and layering is
+a manually reviewed retry for rejected flat two-shots, see section 5)
 1. A target composition.
 2. Each character regenerated alone on green: 4 seeds, keyed to RGBA.
 3. An automatic layer pick.
@@ -361,7 +362,31 @@ restricted generator outputs; under section 8 a breach ends that licence. `make_
 the base 4B model with reference crops and the long canon prompt; `gen_batch.load()` refuses FLUX 3 and any LoRA that fails
 the licence gate (`scripts/licence_gate.py`, `data/source-terms.yaml`). The results below describe the earlier experiments.
 
-- **Context r2 is a proof, not a finished comic.**
+**Two-shot routing (since 2026-12-27; notes/plan-layered-staging.md item 8).**
+- Two-shots go flat first (`make_panel.py`). The review is the router: a flat two-shot rejected at review is eligible for
+  a layered retry with an `anchor: bbox` spec. Write the stub with `scripts/layered_spec_stub.py PANEL_SPEC --panel ID
+  --seed S --flat <rejected image> [--plate TEXT]`, fill in every TODO (preflight refuses a spec with one), then run
+  `make_layered.py`.
+- The layered composite needs its own review and pick-sheet sign-off to ship. A failed retry leaves the flat rejected.
+  There is no automatic judge-based routing (the judge was not validated against the author's reject labels).
+- Why only rejected flats (layered-blind, 10 cells; author's labels, all reviewed from Claude's, none independent):
+  - Rescue: on the 7 cells whose flat was rejected, the layered image was never rejected (4 usable, 3 fix). All 7 are
+    rescued by the note-based rule, 5/7 if every check the flat failed must pass. They are 5 distinct layer pairs.
+  - Controls: on the 3 cells whose flat was usable, layered was worse on 2/3 against the same round's flat verdicts,
+    and on 3/3 against the prod-blind verdicts. Adopting the route for flats that pass is not supported by the data.
+- Staging rules (`props` such as a desk layer, `height_ratio`, `contact`; `scripts/staging.py`) are **experimental**:
+  no production spec uses them. In the staging round (6 cells, v1 layered vs v2 with the rules; `notes/figures/staging-readout.md`)
+  the author's labels gave 2 better / 1 worse / 3 equal, and Claude's 3 / 0 / 3, against a pre-registered criterion of
+  at least 4 better and none worse.
+  - Worked, by the staging ticks: one shared desk, Panda on the floor with Dragon at the desk, a chair on the floor
+    instead of on a desk, back to back and touching.
+  - Did not: a hand on a shoulder (contact only slides layers sideways). The one worse cell (e12) has byte-identical
+    character layers in both arms; only the plate changed.
+
+- **Context r4** (2026-12-27, `production/context-r4.yaml`, `runs/layers/episodes/2026-12-27-context-r4/`) regenerates
+  the episode on FLUX.2 klein 4B with `anchor: bbox`. It waits for Anuj's pick-sheet sign-off; r2 below used FLUX 3 and
+  A5 and will not be published as an episode.
+- **Context r2 was a proof, not a finished comic** (retired models).
   - Rendered: `runs/stage4/episodes/2026-12-18-context-r2-proof/`.
   - **Pending:**
     1. Anuj's verdict on each of the four pick sheets;
@@ -482,8 +507,9 @@ Single panels without layers: `scripts/make_panel.py <spec.yaml> --out <dir>` (u
 
 ## 10. Open items
 
-- Context r3 (72px lettering, Panda ×0.85): Anuj's pick-sheet sign-off and the 72px vs 16px-rule call, then the artwork review, render and layout review.
-- **A5 or A6 as the default LoRA:** A6 has correct training records and scores within seed noise of A5 (Dragon slightly lower). Anuj's call.
+- Context r4: Anuj's pick-sheet sign-off, then the artwork review, render and layout review. Lettering: Anuj accepted the 72px exception to the 16px preview minimum for this episode on r3 ("Fine I believe we can pick this"); r4 keeps the same dialogue.
+- ~~A5 or A6 as the default LoRA~~: moot since 2026-12-25 (no LoRA; licence terms).
+- Staging: a hand-on-shoulder contact needs a vertical rule or a different pose; the e09 monitor faced away from Dragon.
 - Single-character panels: add a height guard without bboxes, or prefer two-shots.
 - The `--expr-detail` default is still Anuj's call.
 - 007 redo: the blind A/B sheet was shown to Anuj. "Looked fine" is recorded against it, but that attribution was assumed, not confirmed, and there was no per-row preference, so there's no comparative verdict yet.

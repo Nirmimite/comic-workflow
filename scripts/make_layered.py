@@ -694,6 +694,8 @@ def step_sheet(p, d):
 
 def preflight(p, seeds):
     """fail before any model runs: required fields, refs exist, bbox [top, left, bottom, right] on 0-1000."""
+    if "TODO" in json.dumps(p):  # a layered_spec_stub.py stub not yet filled in
+        raise SystemExit(f"{p.get('id')}: spec still has TODO entries (fill in the stub)")
     for k in ("id", "chars", "size", "target_seed", "control_seed", "text", "plate", "layers"):
         if k not in p:
             raise SystemExit(f"{p.get('id')}: missing {k}")

@@ -43,8 +43,8 @@ def main():
     cells_n, arms_n = len({(v["scenario"], v["seed"]) for v in key.values()}), len({v["arm"] for v in key.values()})
     title = "7-seed sweep sample" if args.set == "paper-blind" else args.set
     lines = [f"# Blind labels by {who} ({title})", "",
-             f"{len(done)}/{len(key)} items labelled. {cells_n} cells (scenario, seed) x {arms_n} arms; labeller: {who}, blind to "
-             "the arm. Overall: usable as is / needs a fix / reject. Checks: share of that arm's items where the check "
+             f"{len(done)}/{len(key)} items labelled. {cells_n} cells (scenario, seed) x {arms_n} arms; labeller: {who}; the arm "
+             "was withheld (it may be visually guessable). Overall: usable as is / needs a fix / reject. Checks: share of that arm's items where the check "
              "was ticked as right (only checks shown for the item's characters).", "",
              "| arm | n | usable | fix | reject |", "|---|---|---|---|---|"]
     cell = {}
