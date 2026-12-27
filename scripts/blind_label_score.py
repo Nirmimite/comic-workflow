@@ -54,8 +54,11 @@ def main():
     for a in arms:
         rs = [done[b]["overall"] for b, v in key.items() if v["arm"] == a and b in done]
         lines.append(f"| {a} | {len(rs)} | {rs.count('usable')} | {rs.count('fix')} | {rs.count('reject')} |")
-    checks = sorted({c for r in done.values() for c in (r.get("checks") or {})})
-    blank = {b for b in done if done[b].get("checks") and not any(done[b]["checks"].values())}
+    items_f = ROOT / "runs" / args.set / "items.json"
+    extra = {c for t in json.loads(items_f.read_text()) for c in t.get("extra_checks", [])} if items_f.is_file() else set()
+    checks = sorted({c for r in done.values() for c in (r.get("checks") or {})} - extra)  # staging checks apart
+    blank = {b for b in done if done[b].get("checks")  # canon checks only: a ticked staging check does not count
+             and not any(v for c, v in done[b]["checks"].items() if c not in extra)}
     lines += ["", "## Canon checks ticked as right", "",
               "Rows with every check unticked are left out here as checks not recorded (the page defaults to unticked): "
               + (", ".join(f"{b} ({key[b]['arm']})" for b in sorted(blank)) or "none") + ".", "",
@@ -67,7 +70,18 @@ def main():
                     if v["arm"] == a and b in done and b not in blank and c in (done[b].get("checks") or {})]
             row.append(f"{sum(vals)}/{len(vals)}" if vals else "–")
         lines.append(f"| {c} | " + " | ".join(row) + " |")
-    lines += ["", "## Paired by cell (first arm better / worse / equal)", "", "| first | second | better | worse | equal |",
+    if extra:  # per-item staging questions (notes/plan-layered-staging.md S7), scored apart from the canon checks
+        lines += ["", "## Staging checks ticked (per-item questions, not canon)", "",
+                  "| check | " + " | ".join(arms) + " |", "|---|" + "---|" * len(arms)]
+        for c in sorted(extra):
+            row = []
+            for a in arms:
+                vals = [bool((done[b].get("checks") or {}).get(c)) for b, v in key.items()
+                        if v["arm"] == a and b in done and c in v.get("staging_checks", [])]
+                row.append(f"{sum(vals)}/{len(vals)}" if vals else "–")
+            lines.append(f"| {c} | " + " | ".join(row) + " |")
+    lines += ["", "## Paired by cell (first arm better / worse / equal" + (", rank only; the staging result is in the"
+              " set's own readout" if extra else "") + ")", "", "| first | second | better | worse | equal |",
               "|---|---|---|---|---|"]
     cells = sorted({(v["scenario"], v["seed"]) for v in key.values()})
     for a, b in combinations(arms, 2):

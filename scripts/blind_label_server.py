@@ -120,7 +120,7 @@ async function load(){items=await (await fetch('/api/items')).json();labels=awai
  acked=new Set(Object.keys(labels).filter(k=>labels[k].overall));
  i=items.findIndex(t=>!labels[t.id]||!labels[t.id].overall);if(i<0)i=0;show(true);ready=true;
  document.querySelectorAll('#side input,#side button,#note').forEach(x=>x.disabled=false)}  // no input until loaded
-function checksFor(t){return (t.char=='duo'?[...CHECKS.panda,...CHECKS.dragon,...CHECKS.duo]:CHECKS[t.char]).concat(CHECKS.all)}
+function checksFor(t){return (t.char=='duo'?[...CHECKS.panda,...CHECKS.dragon,...CHECKS.duo]:CHECKS[t.char]).concat(CHECKS.all).concat(t.extra_checks||[])}  // extra_checks: per-item staging questions (plan-layered-staging S7)
 function cur(t){return labels[t.id]&&labels[t.id].overall?labels[t.id]:(drafts[t.id]||sugg[t.id]||{})}
 function hdr(){const t=items[i];document.getElementById('hdr').textContent=`${t.id} · ${i+1}/${items.length} · reviewed by you ${acked.size}/${items.length}`+(halted?' · saving stopped':pending?' · saving…':'')}
 function badge(t){const s=document.getElementById('src'),mine=labels[t.id]&&labels[t.id].overall;
@@ -283,13 +283,15 @@ class H(BaseHTTPRequestHandler):
                                "origin": latest_labels().get(r["id"], {}).get("origin")}))
 
 
-def use_set(name):
-    """Point the server at the blind set runs/<name>/ and its label files notes/figures/<name>-{anuj,claude}.jsonl."""
+def use_set(name, labels_dir=None):
+    """Point the server at the blind set runs/<name>/ and its label files notes/figures/<name>-{anuj,claude}.jsonl
+    (labels_dir: a scratch directory for tests)."""
     global OUT, KEY, ITEMS, LABELS, CLAUDE
     OUT = ROOT / "runs" / name
     KEY, ITEMS = OUT / "blind-key.json", OUT / "items.json"
-    LABELS = ROOT / "notes/figures" / f"{name}-anuj.jsonl"
-    CLAUDE = ROOT / "notes/figures" / f"{name}-claude.jsonl"
+    ld = Path(labels_dir) if labels_dir else ROOT / "notes/figures"
+    LABELS = ld / f"{name}-anuj.jsonl"
+    CLAUDE = ld / f"{name}-claude.jsonl"
 
 
 def main():
@@ -297,8 +299,9 @@ def main():
     ap.add_argument("--build", action="store_true", help="build the paper set (other sets have their own builder)")
     ap.add_argument("--set", default="paper-blind", help="blind set name (runs/<set>/)")
     ap.add_argument("--port", type=int, default=8767)
+    ap.add_argument("--labels-dir", help="scratch label directory (tests); default notes/figures")
     a = ap.parse_args()
-    use_set(a.set)
+    use_set(a.set, a.labels_dir)
     if a.build and a.set != "paper-blind":
         raise SystemExit("--build only builds paper-blind; build other sets with their own script")
     if a.build:
