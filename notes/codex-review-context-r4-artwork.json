@@ -1,0 +1,34 @@
+{
+  "status": "fail",
+  "checks": {
+    "actual_images": {
+      "result": "pass",
+      "evidence": "Inspected all four exported panels and all four pick sheets. Each PNG is byte-identical to its r4 source composite, matches its provenance SHA-256, and independently recomposes from its recorded plate and layers with a maximum RGB channel difference of 0. All 16 generation records for the four targets, four plates, and eight selected character layers identify FLUX.2 klein 4B q8 with no LoRA. Anuj wrote \"approave.\" and confirmed \"All 4 Context r4 sheets\". All four sheet hashes match the sign-off. Pick-sheet sign-off is the only item listed under needs_review in each provenance file, and none lists a mirrored layer."
+    },
+    "identity": {
+      "result": "pass",
+      "evidence": "Panda has both spectacle rims, the bridge, and a dark hoodie in every export. Dragon is adult and scaled, with horns and whiskers, and wears no clothing or glasses. All four exported Dragons are wingless. The p1 target on the pick sheet has a wing, which the selected layer removes."
+    },
+    "acting": {
+      "result": "fail",
+      "evidence": "p1 Panda beams over the laptop in the office chair. Dragon looks calm, but his mug sits below his snout with no visible steam or sip. In p2 Dragon lowers the mug to chest height and faces Panda, while Panda smiles but looks almost level rather than clearly up at Dragon. In p3 Panda sits on the bean bag with a mild smile and only a slight recline. Dragon holds the mug and gives a skeptical side-eye, but the raised brow and Panda's smugness are weak. In p4 Dragon's crossed arms and restrained smile read clearly, and Panda's pinched brows and small smile read as sheepish."
+    },
+    "continuity": {
+      "result": "pass",
+      "evidence": "Both characters appear in every panel, with Panda on the left facing right and the taller Dragon on the right facing left. The warm graphite treatment, wall, baseboard, and floor carry across the planned move from window and chair to rug and bean bag. The laptop changes angle conspicuously between p3 and p4, and Dragon's tail curls more tightly in p4. Feet and torsos remain visible in all exports, though the feet in the standing and chair poses sit close to the bottom edge."
+    },
+    "text_accuracy": {
+      "result": "fail",
+      "evidence": "The four dialogue strings in episode.json match the approved story, and no readable text or UI appears in the exported art. The selected p2 laptop lid has a faint, centered emblem-like mark, so it does not meet the blank-lid requirement. The unselected p4 Panda s2 candidate also shows a logo-like mark, which is absent from the p4 export. Recomputed clearance against episode.json matches provenance for all four panels. Each balloon body has zero overlap with either character, both character silhouettes stay below y=0.42, and each tail tip falls within 1.41% of panel width of its intended speaker."
+    }
+  },
+  "unresolved": [
+    "p1 does not visibly show Dragon sipping from a steaming mug.",
+    "p2 Panda's upward eyeline and p3's smug-versus-skeptical exchange are weak.",
+    "p2's selected laptop lid has a faint emblem-like mark."
+  ],
+  "limitations": [
+    "This review covers the artwork stage. Final lettering, footer placement, and phone-width readability were outside its scope.",
+    "Model and LoRA verification relies on the local generation records."
+  ]
+}

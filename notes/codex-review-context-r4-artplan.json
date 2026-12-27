@@ -1,0 +1,31 @@
+{
+  "status": "fail",
+  "checks": {
+    "composition": {
+      "result": "fail",
+      "evidence": "The four square two-shots preserve the 2×2 reading order, with Panda left and Dragon right. All four panels use `anchor: bbox`. Panda’s r4 boxes [590, 72, 990, 438] and [607, 64, 990, 446] match a 0.85 scale about the archived r3 bottom centres within one coordinate unit. Dragon’s box is unchanged. The box tops at 0.470, 0.590 and 0.607 clear the 0.42 balloon band. All four r4 provenance records report zero character pixels above y=0.42 and zero balloon overlap. The plan’s clearance section still attributes layer placement to the flat target, contradicting the r4 configuration and compositor."
+    },
+    "identity": {
+      "result": "pass",
+      "evidence": "The plan requires Panda’s complete spectacles and dark hoodie, and Dragon’s horns, whiskers, scales, mature proportions and wingless, unclothed form. The YAML assigns separate character references, and the local production configuration corroborates the FLUX.2 klein 4B q8 route without a LoRA."
+    },
+    "expressions": {
+      "result": "pass",
+      "evidence": "The storyboard and layer prompts carry the approved acting beats from Panda’s opening excitement to his smug and then sheepish reactions, and from Dragon’s calm sip to the lowered mug, raised brow and dry half-smile. The recorded approval covers all four r4 pick sheets, and their current hashes match the sign-off."
+    },
+    "lettering": {
+      "result": "pass",
+      "evidence": "The r3 and r4 episode files differ only in `updatedAt`, so the exact dialogue, 72px font, balloon boxes and configured tail anchors are unchanged. Studio validation passed. Measuring with Comic Neue and the compositor’s wrap and fit rules gives 3, 1, 2 and 3 lines, with at least 21.44px of vertical fit margin. The compositor supplies editable SVG balloons, dialogue and footer."
+    },
+    "reference_match": {
+      "result": "pass",
+      "evidence": "`cmp` confirmed that the episode YAML is byte-identical to `production/context-r4.yaml`. Both have SHA-256 `9fad0d9a8e90f7f1de3bed1f57fc62b8f85d0371433ebb57056c25d4ec85e882`. Published 004 and 002 support the planned graphite-and-ink treatment on warm paper. All six named identity crops exist, and p4 uses the arms-crossed Dragon crop."
+    }
+  },
+  "unresolved": [
+    "Correct the clearance section of `art_plan.md` to identify the per-character bounding boxes as the r4 source of layer placement."
+  ],
+  "limitations": [
+    "This review covers the art plan and recorded clearance evidence. Final visual fidelity, tail landing and readability in the 390px whole-page preview remain artwork and composition checks."
+  ]
+}
