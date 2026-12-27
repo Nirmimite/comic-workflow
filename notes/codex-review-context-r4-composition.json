@@ -1,0 +1,29 @@
+{
+  "status": "pass",
+  "checks": {
+    "panel_count": {
+      "result": "pass",
+      "evidence": "strip.png and strip.svg contain four square panels. The four 960 × 960 panel PNGs and the four transcript entries match the episode's p1–p4."
+    },
+    "grid": {
+      "result": "pass",
+      "evidence": "The 2048 × 2048 master uses integrated-grid-v1 with no top header. The panels read in Z order from p1 top-left to p2 top-right, p3 bottom-left and p4 bottom-right. episode.json points to this render. Recomputing render.json's revision with the current SHA-256 hashes of art/p1.png through art/p4.png produced an exact match. The SVG-embedded art and all listed output hashes also match."
+    },
+    "footer": {
+      "result": "pass",
+      "evidence": "The visible footer and editable SVG text match the brief exactly. The left reads “Dev Panda & Vibe Dragon | in the AI era” and the right reads “© 2026 Anuj Sadani”."
+    },
+    "reading_order": {
+      "result": "pass",
+      "evidence": "Each panel has one balloon. The tails point to Panda on the left in p1 and p3 and Dragon on the right in p2 and p4. Both faces remain unobscured in every panel. The rendered dialogue and transcript match episode.json and story.md, including punctuation."
+    },
+    "phone_preview": {
+      "result": "pass",
+      "evidence": "At the native 390 × 390 preview size, all nine dialogue lines and both footer blocks are legible without zoom. The balloons have clear contrast and no text clipping. The render uses the approved 72 px master lettering exception, equivalent to about 13.7 px in the preview."
+    }
+  },
+  "unresolved": [],
+  "limitations": [
+    "Phone legibility was assessed on the supplied 390 px PNG. Physical devices and platform recompression were outside the review."
+  ]
+}

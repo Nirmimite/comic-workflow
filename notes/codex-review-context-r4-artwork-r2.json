@@ -1,0 +1,30 @@
+{
+  "status": "pass",
+  "checks": {
+    "actual_images": {
+      "result": "pass",
+      "evidence": "Inspected all four exported panels, all four original r4 pick sheets, and the p2 before-and-after signoff sheet. Anuj wrote \"approave.\" and confirmed \"All 4 Context r4 sheets\". All four pick-sheet hashes match art/user-signoff.json. Anuj then chose \"Retouch the lid (Recommended)\" and \"Sign off retouched p2\". The retouch sheet and exported p2 hashes both match that signoff. All four exports are byte-identical to their recorded composites, match their provenance hashes, and independently recompose from the recorded plates and layers with a maximum RGB channel difference of 0. p1, p3, and p4 match their original r4 composites. The p2 parent also recomposes exactly. Against that signed parent, exactly 675 pixels changed, all on the laptop lid within x=333–363 and y=809–842 inclusive. The plate and Dragon layer are identical, and Panda's source and retouched layers match their recorded hashes and have identical alpha. The p2 provenance links the parent manifest and records the Panda edit in loop.jsonl. Both records describe a same-lid pixel clone with no generator and null LoRA. All 16 target, plate, and selected character generation records identify FLUX.2 klein 4B q8 with null LoRA. The matching user signoffs and independent visual and pixel checks resolve the pick-sheet requirements and p2's additional loop-edit review item."
+    },
+    "identity": {
+      "result": "pass",
+      "evidence": "Compared the exports with Tool Addiction for graphite-and-ink treatment and Fairness for style and identity. Panda has both spectacle rims, the bridge, and a dark hoodie in every panel. Dragon has adult proportions, an angular scaled snout, horns, and whiskers, with no clothing or glasses. All four exported Dragons are wingless. The wing visible on the p1 target is absent from the selected layer and export."
+    },
+    "acting": {
+      "result": "pass",
+      "evidence": "p1 Panda beams over the laptop while Dragon raises the mug below his snout, with no visible sip or steam. In p2 Dragon lowers the mug to chest height and faces Panda. Panda smiles, but the upward eyeline is weak. In p3 Panda reclines slightly on the bean bag and Dragon gives a skeptical side-eye over his mug. Panda's smugness and Dragon's raised brow are understated. In p4 Dragon's crossed arms and restrained smile read clearly, and Panda's pinched brows and small smile read as sheepish. Anuj explicitly chose \"Accept as is\" for the p1–p3 findings. Treating these specific acting shortfalls as accepted is consistent with the contract because it requires both the user's pick-sheet verdict and independent evidence. The findings remain documented and are resolved by explicit acceptance."
+    },
+    "continuity": {
+      "result": "pass",
+      "evidence": "Every panel keeps Panda on the left facing right and the taller Dragon on the right facing left. The warm graphite treatment, wall, baseboard, and floor carry through the planned move from window and office chair to rug and bean bag. Dragon carries the mug through p3 and crosses his arms in p4. The laptop changes angle noticeably between p3 and p4, and Dragon's tail curls more tightly in p4. Torsos and feet remain visible, with some feet close to the lower edge."
+    },
+    "text_accuracy": {
+      "result": "pass",
+      "evidence": "All four dialogue strings and speaker assignments in episode.json match the approved story. The exported panels contain no readable text or UI. The p2 oval emblem is gone in the before-and-after crop and the exported artwork. The logo-like mark on the unselected p4 Panda s2 candidate is absent from the p4 export. Recomputed lettering clearance matches provenance for all four panels. Balloon bodies overlap neither character, both silhouettes stay below y=0.42, and the intended speaker's tail-tip distance ranges from 0.56% to 1.41% of panel width."
+    }
+  },
+  "unresolved": [],
+  "limitations": [
+    "This review covers the artwork stage. Final lettering, footer placement, and phone-width readability are composition-stage checks.",
+    "Model, LoRA, and retouch-method verification relies on local production records. The edit footprint, visible result, hashes, and recomposition were checked independently."
+  ]
+}
