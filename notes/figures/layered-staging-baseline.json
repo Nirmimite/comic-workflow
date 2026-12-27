@@ -1,0 +1,258 @@
+{
+  "pinned": "2026-12-27",
+  "plan": "notes/plan-layered-staging.md",
+  "cells": {
+    "e07-s7": {
+      "reuse_from": "runs/layered-apache-duo/e07-s7",
+      "reuse_layers": [
+        "panda",
+        "dragon"
+      ],
+      "files": {
+        "target": {
+          "path": "runs/layered-apache-duo/e07-s7/target/e07-s7__s7.png",
+          "sha256": "3601982f48b00b87a440edfccbf602a2854c9e89addf5cc6e5f7152fe1ac7b00"
+        },
+        "control": {
+          "path": "runs/layered-apache-duo/e07-s7/target/e07-s7__s42.png",
+          "sha256": "832f6a349e91e38e409955927a0350f8cb364bc5a831ac92a330473b2b8fec64"
+        },
+        "plate": {
+          "path": "runs/layered-apache-duo/e07-s7/layers/plates/plate-4b__s1.png",
+          "sha256": "4aeb1f3ed5728e982fde7a37ebdf7d1bf4caee553727be89f4c4776b47ec65e8"
+        },
+        "composite": {
+          "path": "runs/layered-apache-duo/e07-s7/e07-s7.png",
+          "sha256": "e4ed0e1a035838d86f672d2d0984cacd16d6f54f126fcb25bfcf4fed8183d296"
+        },
+        "matte:panda": {
+          "path": "runs/layered-apache-duo/e07-s7/green/mattes/e07-s7-panda-green__s1__layer.png",
+          "sha256": "9464fca11d47a9ee39abfbd3c32643ad5c76bb37de6044b2ec1a67587519ce4b"
+        },
+        "source:panda": {
+          "path": "runs/layered-apache-duo/e07-s7/green/e07-s7-panda-green__s1.png",
+          "sha256": "f1608f03e61f0a2890e72753b830af96aa25a157c5286bf45986ce1f9ba94cd7"
+        },
+        "matte:dragon": {
+          "path": "runs/layered-apache-duo/e07-s7/green/mattes/e07-s7-dragon-green__s1__layer.png",
+          "sha256": "d669b5a3b0e99603584d7c2142a23825a78926da11aa2e8824ae12d3ce547239"
+        },
+        "source:dragon": {
+          "path": "runs/layered-apache-duo/e07-s7/green/e07-s7-dragon-green__s1.png",
+          "sha256": "ffd5a9464919fa90852fbb5c0e829450da77da184b7a7162ad03d3fc7ad55d99"
+        }
+      },
+      "laptop": {
+        "note": "hand-measured on the v1 composite (scratchpad e07-laptop.png): slanted base, lowest at y 845, x span 200-490",
+        "x_span": [
+          200,
+          490
+        ],
+        "lower_edge_y": 845
+      }
+    },
+    "e09-s7": {
+      "reuse_from": "runs/layered-apache-duo/e09-s7",
+      "reuse_layers": [
+        "panda",
+        "dragon"
+      ],
+      "files": {
+        "target": {
+          "path": "runs/layered-apache-duo/e09-s7/target/e09-s7__s7.png",
+          "sha256": "2c6d6eae0257ea3447958d13925bd40a39bd231ee53de040d6e0f59a2e3fce29"
+        },
+        "control": {
+          "path": "runs/layered-apache-duo/e09-s7/target/e09-s7__s42.png",
+          "sha256": "7bd2357889ca4731c074067389ba6c236733e8d43855272b568430417dd4163f"
+        },
+        "plate": {
+          "path": "runs/layered-apache-duo/e09-s7/layers/plates/plate-4b__s1.png",
+          "sha256": "d3524d50f2afce5b860afa5186ac0c18bbd15ee5110aaab41b0791a252e777b6"
+        },
+        "composite": {
+          "path": "runs/layered-apache-duo/e09-s7/e09-s7.png",
+          "sha256": "729a1a3eab81b1779fe23c6861df9051821e582883301e2a8baa9c1c237a8c22"
+        },
+        "matte:panda": {
+          "path": "runs/layered-apache-duo/e09-s7/green/mattes/e09-s7-panda-green__s1__layer.png",
+          "sha256": "72e011bf8fad8079d34f4daa6bf6e950ecda211faa5b71782c19627d3d4bd5e6"
+        },
+        "source:panda": {
+          "path": "runs/layered-apache-duo/e09-s7/green/e09-s7-panda-green__s1.png",
+          "sha256": "50a6cf88a452a9b68c44f5787bf70be11f2fa24c7b50ba75c0a99b1e81cb9f03"
+        },
+        "matte:dragon": {
+          "path": "runs/layered-apache-duo/e09-s7/green/mattes/e09-s7-dragon-green__s1__layer.png",
+          "sha256": "36213ac688a7b6bbd493a902adfbf9ecb36675a28d74f88a9fec0acacc8fd159"
+        },
+        "source:dragon": {
+          "path": "runs/layered-apache-duo/e09-s7/green/e09-s7-dragon-green__s1.png",
+          "sha256": "04e7e9eb8b18e156d1061fd03670cd27ec614673fe8f1175e209844a93ff0713"
+        }
+      }
+    },
+    "e12-s42": {
+      "reuse_from": "runs/layered-apache-duo/e12-s42",
+      "reuse_layers": [
+        "dragon",
+        "panda"
+      ],
+      "files": {
+        "target": {
+          "path": "runs/layered-apache-duo/e12-s42/target/e12-s42__s42.png",
+          "sha256": "5ca5b9cb4edb5dbb77c2c5a97127d758982e3e29a1dd494b31c74db94f44bfa4"
+        },
+        "control": {
+          "path": "runs/layered-apache-duo/e12-s42/target/e12-s42__s7.png",
+          "sha256": "508e843ecf4805f13df31852b0c145c936ffdc769c0396dabdcd6b0233080a1c"
+        },
+        "plate": {
+          "path": "runs/layered-apache-duo/e12-s42/layers/plates/plate-4b__s1.png",
+          "sha256": "c48fdd0bf6a260961c02fe5771aaacfd9fa010530eafa2bda93c3d63d2b2fed4"
+        },
+        "composite": {
+          "path": "runs/layered-apache-duo/e12-s42/e12-s42.png",
+          "sha256": "2340a4e887daf6a5a187e05065dc573b1d033e709658e7e1f3c853201d79af01"
+        },
+        "matte:dragon": {
+          "path": "runs/layered-apache-duo/e12-s42/green/mattes/e12-s42-dragon-green__s1__layer.png",
+          "sha256": "05cbe3c0a38a5a2d0dd2aab0016d613bb772083bfcacae75674cfa3c5687a16d"
+        },
+        "source:dragon": {
+          "path": "runs/layered-apache-duo/e12-s42/green/e12-s42-dragon-green__s1.png",
+          "sha256": "6744dad097d8829e311ba18b95bfd43c19501b809085b377323e05ae47e77b77"
+        },
+        "matte:panda": {
+          "path": "runs/layered-apache-duo/e12-s42/green/mattes/e12-s42-panda-green__s1__layer.png",
+          "sha256": "484ba7cd5b199eef7ba4a93d73316ba48cb1fd10ff17d7ed7aaac49c286daf2c"
+        },
+        "source:panda": {
+          "path": "runs/layered-apache-duo/e12-s42/green/e12-s42-panda-green__s1.png",
+          "sha256": "187dff3be4a404b43d2fd4f47186f21f782261e15b205b4ee1c624df8c3212a8"
+        }
+      }
+    },
+    "e16-s42": {
+      "reuse_from": "runs/layered-apache-duo/e16-s42",
+      "reuse_layers": [
+        "panda",
+        "dragon"
+      ],
+      "files": {
+        "target": {
+          "path": "runs/layered-apache-duo/e16-s42/target/e16-s42__s42.png",
+          "sha256": "6ad20b5389142bed86b9314905dc1d487f34ded412b5979b7e4a4e648e1d41b9"
+        },
+        "control": {
+          "path": "runs/layered-apache-duo/e16-s42/target/e16-s42__s7.png",
+          "sha256": "decc6856860e498b436d244f4305f905f9e78d84f8e878d54a411a95a3a12709"
+        },
+        "plate": {
+          "path": "runs/layered-apache-duo/e16-s42/layers/plates/plate-4b__s1.png",
+          "sha256": "e0d30b15eaf3744d204dc2bf1412c803718cea74a38f88bae0f11703abe6918b"
+        },
+        "composite": {
+          "path": "runs/layered-apache-duo/e16-s42/e16-s42.png",
+          "sha256": "5068f5851e620f19fb2403bc5a399c7ee771401fb349ae14f6c9daf876d6fa71"
+        },
+        "matte:panda": {
+          "path": "runs/layered-apache-duo/e16-s42/green/mattes/e16-s42-panda-green__s1__layer.png",
+          "sha256": "115bfe088019720c96c85a7e7243cd876bd02d5d2a6788dbd7a02e7075ab183f"
+        },
+        "source:panda": {
+          "path": "runs/layered-apache-duo/e16-s42/green/e16-s42-panda-green__s1.png",
+          "sha256": "da47c25c4e22b24a04956a8e51ef654f7f4b74e0f63abe7d5f2b2c954ce622e0"
+        },
+        "matte:dragon": {
+          "path": "runs/layered-apache-duo/e16-s42/green/mattes/e16-s42-dragon-green__s1__layer.png",
+          "sha256": "4712780349daeaf8739b961845a7089be258a53ed479ba9ad8c49296877fe1e7"
+        },
+        "source:dragon": {
+          "path": "runs/layered-apache-duo/e16-s42/green/e16-s42-dragon-green__s1.png",
+          "sha256": "978bea605b46a7234670d0734949f917ee7c64c48321465db926bfa53cf2bb65"
+        }
+      }
+    },
+    "e08-s7": {
+      "reuse_from": "runs/layered-apache-duo/e08-s7",
+      "reuse_layers": [
+        "panda"
+      ],
+      "files": {
+        "target": {
+          "path": "runs/layered-apache-duo/e08-s7/target/e08-s7__s7.png",
+          "sha256": "0744d2df7e4d9f2adc9f6decc2861fa555aec10c56090d64b1671fa79876d905"
+        },
+        "control": {
+          "path": "runs/layered-apache-duo/e08-s7/target/e08-s7__s42.png",
+          "sha256": "746cf4c804caa816aff01dca931ab4b0d4af8389f2eb5846ff0934fff71482a3"
+        },
+        "plate": {
+          "path": "runs/layered-apache-duo/e08-s7/layers/plates/plate-4b__s1.png",
+          "sha256": "5fe4779c9e68f840331c41f0e3a53395d78287388683a6e21ce1ab31b38077e9"
+        },
+        "composite": {
+          "path": "runs/layered-apache-duo/e08-s7/e08-s7.png",
+          "sha256": "1418bd77a8b8902a53832f7a47f455deb3ce4955669721565b8d0cb651a08897"
+        },
+        "matte:dragon": {
+          "path": "runs/layered-apache-duo/e08-s7/green/mattes/e08-s7-dragon-green__s1__layer.png",
+          "sha256": "9ba28f3ee9432c94f590b3950f57a89feda5b6b340443d7da2ab49dd4b3d763d"
+        },
+        "source:dragon": {
+          "path": "runs/layered-apache-duo/e08-s7/green/e08-s7-dragon-green__s1.png",
+          "sha256": "f9c7284bef2f0aa8394f9135ee49d0181b58a237f7b3b9c3ea45d8e249487f07"
+        },
+        "matte:panda": {
+          "path": "runs/layered-apache-duo/e08-s7/green/mattes/e08-s7-panda-green__s1__layer.png",
+          "sha256": "13cc99b871a86173e55d3dc8e6f0cb640e9398d2a760ad86be29dd1589a859fa"
+        },
+        "source:panda": {
+          "path": "runs/layered-apache-duo/e08-s7/green/e08-s7-panda-green__s1.png",
+          "sha256": "89c2c190b59ab506c0498a896c084e8bf83e71fb6c8c2b9ed2a6f9588bc7c58d"
+        }
+      }
+    },
+    "e08-s42": {
+      "reuse_from": "runs/layered-apache-duo/e08-s42",
+      "reuse_layers": [
+        "panda"
+      ],
+      "files": {
+        "target": {
+          "path": "runs/layered-apache-duo/e08-s42/target/e08-s42__s42.png",
+          "sha256": "746cf4c804caa816aff01dca931ab4b0d4af8389f2eb5846ff0934fff71482a3"
+        },
+        "control": {
+          "path": "runs/layered-apache-duo/e08-s42/target/e08-s42__s7.png",
+          "sha256": "0744d2df7e4d9f2adc9f6decc2861fa555aec10c56090d64b1671fa79876d905"
+        },
+        "plate": {
+          "path": "runs/layered-apache-duo/e08-s42/layers/plates/plate-4b__s1.png",
+          "sha256": "ce6a30795b31a8e7ca0701eed8605122d7700549aaea70d25f160e92553b4943"
+        },
+        "composite": {
+          "path": "runs/layered-apache-duo/e08-s42/e08-s42.png",
+          "sha256": "128eec27374a371a7919a2a9b9627ce6f98573ac3c9d237e2cc14d63e53e048f"
+        },
+        "matte:dragon": {
+          "path": "runs/layered-apache-duo/e08-s42/green/mattes/e08-s42-dragon-green__s1__layer.png",
+          "sha256": "9ba28f3ee9432c94f590b3950f57a89feda5b6b340443d7da2ab49dd4b3d763d"
+        },
+        "source:dragon": {
+          "path": "runs/layered-apache-duo/e08-s42/green/e08-s42-dragon-green__s1.png",
+          "sha256": "f9c7284bef2f0aa8394f9135ee49d0181b58a237f7b3b9c3ea45d8e249487f07"
+        },
+        "matte:panda": {
+          "path": "runs/layered-apache-duo/e08-s42/green/mattes/e08-s42-panda-green__s1__layer.png",
+          "sha256": "13cc99b871a86173e55d3dc8e6f0cb640e9398d2a760ad86be29dd1589a859fa"
+        },
+        "source:panda": {
+          "path": "runs/layered-apache-duo/e08-s42/green/e08-s42-panda-green__s1.png",
+          "sha256": "89c2c190b59ab506c0498a896c084e8bf83e71fb6c8c2b9ed2a6f9588bc7c58d"
+        }
+      }
+    }
+  }
+}

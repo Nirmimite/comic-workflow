@@ -1,0 +1,446 @@
+# Layered staging fix (notes/plan-layered-staging.md, Revisions 1-4; Codex plan review r1-r4 FAIL, r5 PASS WITH NITS).
+# The 6 cells whose layered-blind images had staging notes. Copied from production/layered-apache-duo.yaml (text, refs,
+# seeds, boxes, poses), with: reuse_from / reuse_layers (frozen v1 targets, controls and character layers, sha256-checked
+# against notes/figures/layered-staging-baseline.json); props (prop layers, box [x0, y0, x1, y1] fractions, may run
+# below the frame); plate_forbid; height_ratio; contact (bands are fractions of each layer's alpha height); and
+# staging_checks (extra label-page checks for both arms). e08 draws a new Dragon layer (declared exception, R3).
+layer_seeds:
+- 1
+- 2
+- 3
+- 4
+panels:
+- id: e07-s7
+  chars:
+  - panda
+  - dragon
+  size:
+  - 1024
+  - 1024
+  target_seed: 7
+  control_seed: 42
+  text: Medium wide shot. Dev Panda on the left and Vibe Dragon on the right, both seated side by side at one desk, both looking at Panda's blank laptop; Panda worried, Dragon calm.
+  bbox:
+  - id: panda
+    bbox:
+    - 250
+    - 40
+    - 1000
+    - 480
+    desc: Dev Panda seated, worried, spectacles on, dark hoodie
+  - id: dragon
+    bbox:
+    - 80
+    - 520
+    - 1000
+    - 960
+    desc: Vibe Dragon seated, calm, horns and whiskers, no clothing
+  plate_props:
+  - floor
+  plate: 'Medium wide shot of an empty office: a plain wall, a wooden floor at the bottom'
+  bg_ref_box:
+  - 0
+  - 0
+  - 0.6
+  - 0.2
+  anchor: bbox
+  plate_require: []
+  layers:
+    panda:
+      z: 2
+      props:
+      - chair
+      - laptop
+      support: chair
+      pose: Full body, three-quarter view facing right. Seated on an office chair looking at an open plain laptop with a blank lid (no logo), worried expression, spectacles on, dark hoodie
+    dragon:
+      z: 1
+      props:
+      - chair
+      support: chair
+      pose: Full body, three-quarter view facing left. Seated on an office chair, looking down to the left, calm half-lidded eyes
+  reuse_from: runs/layered-apache-duo/e07-s7
+  reuse_layers:
+  - panda
+  - dragon
+  plate_forbid:
+  - desk
+  - table
+  props:
+    desk:
+      text: A long plain empty wooden office desk seen from the front, nothing on it
+      size:
+      - 1024
+      - 384
+      box:
+      - 0.02
+      - 0.825
+      - 0.98
+      - 1.17
+      z: 3
+      require:
+        desk: 1
+      forbid:
+      - laptop
+      - monitor
+      - chair
+  staging_checks:
+  - both seated at one shared desk
+  - both characters' paws visible
+- id: e09-s7
+  chars:
+  - panda
+  - dragon
+  size:
+  - 1024
+  - 1024
+  target_seed: 7
+  control_seed: 42
+  text: Medium shot. Vibe Dragon seated at a desk in the foreground on the right, Dev Panda standing behind him on the left leaning in and pointing at Dragon's blank monitor; Panda excited, Dragon skeptical.
+  bbox:
+  - id: panda
+    bbox:
+    - 60
+    - 60
+    - 900
+    - 480
+    desc: Dev Panda standing behind, pointing, excited, spectacles on
+  - id: dragon
+    bbox:
+    - 250
+    - 420
+    - 1000
+    - 980
+    desc: Vibe Dragon seated, skeptical half-lidded eyes
+  plate_props:
+  - floor
+  plate: 'Medium shot of an empty office: a plain wall, a wooden floor at the bottom'
+  bg_ref_box:
+  - 0
+  - 0
+  - 0.12
+  - 0.2
+  anchor: bbox
+  plate_require:
+  - floor
+  layers:
+    panda:
+      z: 1
+      props: []
+      align: right
+      pose: Full body, three-quarter view facing right. Standing, bending forward and pointing one paw forward and down, excited open smile, spectacles on, dark hoodie
+    dragon:
+      z: 2
+      props:
+      - chair
+      support: chair
+      pose: Full body, three-quarter view facing left. Seated on an office chair, skeptical half-lidded eyes
+  reuse_from: runs/layered-apache-duo/e09-s7
+  reuse_layers:
+  - panda
+  - dragon
+  plate_forbid:
+  - desk
+  - table
+  - monitor
+  props:
+    desk:
+      text: A plain wooden office desk in three-quarter view with one plain blank monitor standing on its left end, screen facing left
+      size:
+      - 1024
+      - 768
+      box:
+      - 0.45
+      - 0.56
+      - 1.0
+      - 1.12
+      z: 3
+      align: left
+      require:
+        desk: 1
+        monitor: 1
+      forbid:
+      - laptop
+      - chair
+  staging_checks:
+  - Panda standing on the floor behind Dragon
+  - Panda pointing at the monitor
+  - Dragon seated at the desk
+- id: e12-s42
+  chars:
+  - panda
+  - dragon
+  size:
+  - 1024
+  - 1024
+  target_seed: 42
+  control_seed: 7
+  text: Medium shot. Dev Panda seated at a laptop in the foreground, lower centre; Vibe Dragon behind him, leaning over his shoulder from above to read the screen; Panda tense, Dragon amused.
+  bbox:
+  - id: dragon
+    bbox:
+    - 0
+    - 250
+    - 600
+    - 900
+    desc: Vibe Dragon behind, leaning over, amused, horns and whiskers
+  - id: panda
+    bbox:
+    - 380
+    - 150
+    - 1000
+    - 700
+    desc: Dev Panda seated in front, tense, spectacles on, dark hoodie
+  plate: 'Medium shot of an empty office: a plain wall, a wooden floor at the bottom'
+  plate_props:
+  - floor
+  bg_ref_box:
+  - 0.9
+  - 0
+  - 1
+  - 0.12
+  anchor: bbox
+  plate_require:
+  - floor
+  layers:
+    dragon:
+      z: 1
+      props: []
+      box:
+      - 0
+      - 300
+      - 1000
+      - 950
+      pose: Full body, three-quarter view facing left. Standing behind and bending forward from above, looking down, amused half-smile
+    panda:
+      z: 2
+      props:
+      - chair
+      - laptop
+      support: chair
+      pose: Full body, three-quarter view facing left. Seated on an office chair typing at an open plain laptop with a blank lid (no logo), tense expression, spectacles on, dark hoodie
+  reuse_from: runs/layered-apache-duo/e12-s42
+  reuse_layers:
+  - dragon
+  - panda
+  plate_forbid:
+  - desk
+  - table
+  staging_checks:
+  - Panda's chair on the floor, not on a desk
+- id: e16-s42
+  chars:
+  - panda
+  - dragon
+  size:
+  - 1024
+  - 1024
+  target_seed: 42
+  control_seed: 7
+  text: Medium shot. Dev Panda on the LEFT and Vibe Dragon on the RIGHT sitting back to back on the floor, each looking away to opposite sides; both thoughtful.
+  bbox:
+  - id: panda
+    bbox:
+    - 250
+    - 40
+    - 1000
+    - 500
+    desc: Dev Panda seated on the floor, facing left, thoughtful
+  - id: dragon
+    bbox:
+    - 150
+    - 500
+    - 1000
+    - 960
+    desc: Vibe Dragon seated on the floor, facing right, thoughtful
+  plate_props:
+  - floor
+  plate: 'Medium shot of an empty room: a plain wall, a wooden floor across the lower third'
+  bg_ref_box:
+  - 0
+  - 0
+  - 0.5
+  - 0.12
+  anchor: bbox
+  layers:
+    panda:
+      z: 2
+      props: []
+      box:
+      - 250
+      - 40
+      - 1000
+      - 520
+      align: right
+      support: floor
+      pose: Full body, three-quarter view facing left. Sitting on the floor with knees up, looking away to the left, thoughtful, spectacles on, dark hoodie
+    dragon:
+      z: 1
+      props: []
+      box:
+      - 150
+      - 480
+      - 1000
+      - 960
+      align: left
+      support: floor
+      pose: Full body, three-quarter view facing right. Sitting on the floor, looking away to the right, thoughtful half-lidded eyes
+  reuse_from: runs/layered-apache-duo/e16-s42
+  reuse_layers:
+  - panda
+  - dragon
+  height_ratio:
+    num: dragon
+    den: panda
+    min: 1.0
+    max: 1.3
+  contact:
+    left: panda
+    right: dragon
+    left_rows:
+    - 0.3
+    - 0.6
+    right_rows:
+    - 0.3
+    - 0.6
+    left_feature: edge
+    right_feature: edge
+    overlap_px: 8
+    fixed: []
+  staging_checks:
+  - sitting back to back, touching
+  - Dragon about Panda's size or larger
+- id: e08-s7
+  chars:
+  - panda
+  - dragon
+  size:
+  - 1024
+  - 1024
+  target_seed: 7
+  control_seed: 42
+  text: Medium shot. Vibe Dragon on the LEFT standing, resting one clawed hand on the shoulder of Dev Panda on the RIGHT who is seated and slumped; Dragon kind, Panda relieved.
+  bbox:
+  - id: dragon
+    bbox:
+    - 40
+    - 30
+    - 1000
+    - 520
+    desc: Vibe Dragon standing, kind expression, hand on Panda's shoulder
+  - id: panda
+    bbox:
+    - 330
+    - 450
+    - 1000
+    - 970
+    desc: Dev Panda seated, slumped, relieved, spectacles on
+  plate: 'Medium shot of an empty office: a plain wall, a window on the far right, a wooden floor at the very bottom'
+  plate_props:
+  - floor
+  bg_ref_box:
+  - 0
+  - 0
+  - 0.6
+  - 0.09
+  anchor: bbox
+  layers:
+    dragon:
+      z: 1
+      props: []
+      align: right
+      pose: Full body, three-quarter view facing right. Standing upright, one arm stretched forward and down, the clawed hand open and lowered to the shoulder height of a friend in a chair in front of him,
+        kind expression
+    panda:
+      z: 2
+      props:
+      - chair
+      align: left
+      support: chair
+      pose: Full body, three-quarter view facing left. Seated and slumped on an office chair, relieved expression, spectacles on, dark hoodie
+  reuse_from: runs/layered-apache-duo/e08-s7
+  reuse_layers:
+  - panda
+  contact:
+    left: dragon
+    right: panda
+    left_rows:
+    - 0.35
+    - 0.7
+    right_rows:
+    - 0.35
+    - 0.55
+    left_feature: tip
+    right_feature: edge
+    overlap_px: 8
+    fixed:
+    - panda
+  staging_checks:
+  - Dragon's hand on Panda's shoulder
+- id: e08-s42
+  chars:
+  - panda
+  - dragon
+  size:
+  - 1024
+  - 1024
+  target_seed: 42
+  control_seed: 7
+  text: Medium shot. Vibe Dragon on the LEFT standing, resting one clawed hand on the shoulder of Dev Panda on the RIGHT who is seated and slumped; Dragon kind, Panda relieved.
+  bbox:
+  - id: dragon
+    bbox:
+    - 40
+    - 30
+    - 1000
+    - 520
+    desc: Vibe Dragon standing, kind expression, hand on Panda's shoulder
+  - id: panda
+    bbox:
+    - 330
+    - 450
+    - 1000
+    - 970
+    desc: Dev Panda seated, slumped, relieved, spectacles on
+  plate: 'Medium shot of an empty office: a plain wall, a window on the far right, a wooden floor at the very bottom'
+  plate_props:
+  - floor
+  bg_ref_box:
+  - 0
+  - 0
+  - 0.6
+  - 0.09
+  anchor: bbox
+  layers:
+    dragon:
+      z: 1
+      props: []
+      align: right
+      pose: Full body, three-quarter view facing right. Standing upright, one arm stretched forward and down, the clawed hand open and lowered to the shoulder height of a friend in a chair in front of him,
+        kind expression
+    panda:
+      z: 2
+      props:
+      - chair
+      align: left
+      support: chair
+      pose: Full body, three-quarter view facing left. Seated and slumped on an office chair, relieved expression, spectacles on, dark hoodie
+  reuse_from: runs/layered-apache-duo/e08-s42
+  reuse_layers:
+  - panda
+  contact:
+    left: dragon
+    right: panda
+    left_rows:
+    - 0.35
+    - 0.7
+    right_rows:
+    - 0.35
+    - 0.55
+    left_feature: tip
+    right_feature: edge
+    overlap_px: 8
+    fixed:
+    - panda
+  staging_checks:
+  - Dragon's hand on Panda's shoulder

@@ -268,3 +268,11 @@ staging checks save and reload; the scorer handles a missing v2.
 - **Nits (r5 PASS WITH NITS).** e07's staging checks, in full: "both seated at one shared desk", "both characters' paws
   visible". Replay scratch directories live under the repo root (`runs/scratch-replay/`), because compose writes paths
   relative to it. Codex plan review: r1-r4 FAIL, r5 PASS WITH NITS.
+
+## Clarification before implementation (2026-12-27, no run yet)
+- T1, measured on the v1 e07 composite (scratchpad `e07-laptop.png`): the laptop base is slanted, lowest at canvas
+  y ~845 (x ~200-300) and rising to ~760 at its right end (x ~490), with Panda's legs directly below it, so a
+  per-column "lower edge" cannot be separated from the body and a level desk cannot meet a slanted base in every
+  column. The e07 desk box top is therefore set to the base's lowest point, y 845 (box [0.02, 0.825, 0.98, 1.17]),
+  and the T1 diagnostic becomes: over x 200-490, the desk's top alpha row is within 4 px of 845 and no desk alpha lies
+  above y 841. Recorded in the baseline file.
