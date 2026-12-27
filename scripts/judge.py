@@ -15,6 +15,7 @@ Calibration rows -> data/judge/<model-slug>.jsonl, summary -> data/judge/<model-
 """
 import argparse
 import json
+import os
 import random
 import re
 import sys
@@ -146,6 +147,56 @@ class Judge:
 
 
 # ---------------- calibration ----------------
+class ReplayMissing(RuntimeError):
+    """A replayed judge was asked something the fixture log does not record (fatal, never caught as a judge error)."""
+
+
+class ReplayJudge:
+    """Answers `locate` and `count` from a recorded layers_phase1 log instead of a model (notes/plan-layered-staging.md
+    S2/T6), keyed by (sha256 of the image bytes, method, question). The log's image paths are hashed from the
+    fixture's files, so a scratch run that recreates the same bytes gets the recorded answers. A question the log does
+    not record raises ReplayMissing; a question recorded twice with different answers also raises."""
+
+    def __init__(self, log_path):
+        import hashlib
+        root = Path(__file__).resolve().parent.parent
+        self.ans, self._h = {}, hashlib.sha256
+
+        def put(k, v):
+            if k in self.ans and self.ans[k] != v:
+                raise ReplayMissing(f"conflicting recorded answers for {k}")
+            self.ans[k] = v
+        for line in Path(log_path).read_text().splitlines():
+            r = json.loads(line) if line.strip() else {}
+            img = root / r["image"] if "image" in r else None
+            if r.get("event") == "locate" and img and img.is_file() and "chars" in r:
+                put((self.sha(img), "locate", None), {k: v for k, v in r.items() if k not in ("event", "image", "judge", "t")})
+            elif r.get("event") == "plate_props" and img and img.is_file():
+                for o, n in r["counts"].items():
+                    put((self.sha(img), "count", o), n)
+
+    def sha(self, image):
+        return self._h(Path(image).read_bytes()).hexdigest()
+
+    def _get(self, image, method, q):
+        k = (self.sha(image), method, q)
+        if k not in self.ans:
+            raise ReplayMissing(f"no recorded {method} {q!r} for {image}")
+        return self.ans[k]
+
+    def locate(self, image):
+        return self._get(image, "locate", None)
+
+    def count(self, image, name, strict=False):
+        return self._get(image, "count", name)
+
+
+def make_judge(model):
+    """The loop judge, or a ReplayJudge when LAYERS_JUDGE_REPLAY names a fixture log (byte checks without a model)."""
+    rp = os.environ.get("LAYERS_JUDGE_REPLAY")
+    return ReplayJudge(rp) if rp else Judge(model)
+
+
 def coarse_view(v):
     v = (v or "").lower()
     return ("rear3q" if "rear three" in v else "rear" if "rear" in v else "profile" if "profile" in v

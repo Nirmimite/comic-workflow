@@ -3,7 +3,8 @@
 # seeds, boxes, poses), with: reuse_from / reuse_layers (frozen v1 targets, controls and character layers, sha256-checked
 # against notes/figures/layered-staging-baseline.json); props (prop layers, box [x0, y0, x1, y1] fractions, may run
 # below the frame); plate_forbid; height_ratio; contact (bands are fractions of each layer's alpha height); and
-# staging_checks (extra label-page checks for both arms). e08 draws a new Dragon layer (declared exception, R3).
+# staging_checks (extra label-page checks for both arms). e08 draws a new Dragon layer (declared exception, R3), once: e08-s42
+# takes e08-s7's (share_layers). check: placed-prop diagnostics (S4/T1).
 layer_seeds:
 - 1
 - 2
@@ -84,6 +85,8 @@ panels:
       - laptop
       - monitor
       - chair
+      check:
+        meets_laptop: true
   staging_checks:
   - both seated at one shared desk
   - both characters' paws visible
@@ -162,6 +165,9 @@ panels:
       forbid:
       - laptop
       - chair
+      check:
+        top_le: 0.7
+        left_le: 0.5
   staging_checks:
   - Panda standing on the floor behind Dragon
   - Panda pointing at the monitor
@@ -444,3 +450,5 @@ panels:
     - panda
   staging_checks:
   - Dragon's hand on Panda's shoulder
+  share_layers:
+    dragon: e08-s7

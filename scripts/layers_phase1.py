@@ -25,6 +25,7 @@ everything is P3 as in Phase 1.
 import argparse
 import gc
 import json
+import os
 import random
 import sys
 import time
@@ -51,6 +52,12 @@ FIT_BOTTOM = False  # S2 v2: see cmd_compose (off for P3 so Phase 1/2 stay repro
 ANCHOR = None  # {who: [x0, y0, x1, y1] fractions}: place layers in these boxes, not at the target's judged heads
 PLATE_REQUIRE = []  # objects the plate must contain (judge count >= 1), e.g. a desk the layers sit at
 ALIGN = {}  # anchor mode: {who: left|right} horizontal alignment inside the box (default centre)
+# Staging (notes/plan-layered-staging.md; all empty = composes exactly as before): objects the plate must not draw,
+# relative scale and contact between characters (scripts/staging.py), prop layers {id: {path, box, z, align}}.
+PLATE_FORBID = []
+HEIGHT_RATIO = None
+CONTACT = None
+PROP_LAYERS = {}
 LORA = CAST.lora  # 4B plate arm (Phase 1 experiment)
 W, H = 1152, 768
 STYLE = ("Style: Detailed graphite pencil shading with confident black ink contours on warm ivory paper texture. "
@@ -77,6 +84,8 @@ def bg_ref(out):
 
 
 def free():
+    if os.environ.get("LAYERS_JUDGE_REPLAY"):  # replayed judge (byte checks): no model was loaded, no MLX import
+        return
     gc.collect()
     import mlx.core as mx
     (getattr(mx, "clear_cache", None) or mx.metal.clear_cache)()
@@ -116,6 +125,22 @@ def cmd_plates4b(out):
     for s in SEEDS:
         gen(m, prompt, [bg_ref(out)], s, out / "plates" / f"plate-4b__s{s}.png",
             {"model": "flux2-4b", "q": 8, "lora": str(LORA.relative_to(ROOT)) if LORA else None, "kind": "plate"}, out, 4)
+
+
+def cmd_props4b(out, props_yaml):
+    """Prop layers on green (notes/plan-layered-staging.md item 1): 4B, no LoRA, prompt = prop text + green-key text +
+    STYLE, the panel's background crop as the style reference, each layer seed; out/<prop>__s<seed>.png at the
+    prop's size. Matting and the pick gate are make_layered's."""
+    import yaml
+    c = yaml.safe_load(Path(props_yaml).read_text())
+    m = load("flux2-4b", 8, None)
+    out.mkdir(parents=True, exist_ok=True)
+    g = globals()
+    for pid, P in c["props"].items():
+        g["W"], g["H"] = P["size"]
+        for s in c["seeds"]:
+            gen(m, P["text"].rstrip(". ") + ". " + c["green"].rstrip(". ") + ". " + STYLE, [ROOT / c["ref"]], s,
+                out / f"{pid}__s{s}.png", {"model": "flux2-4b", "q": 8, "lora": None, "kind": "prop", "prop": pid}, out, 4)
 
 
 def place_layer(L: Image.Image, x0: int, y0: int):
@@ -180,8 +205,8 @@ def tone_layer(full: Image.Image, under: Image.Image, p3im: Image.Image, box):
 
 
 def cmd_compose(out, tone="full", cdir="compose"):
-    from judge import Judge
-    J = Judge(LOOP_JUDGE)
+    from judge import ReplayMissing, make_judge
+    J = make_judge(LOOP_JUDGE)
     (out / cdir).mkdir(exist_ok=True)
     if ANCHOR:  # layout from the scenario boxes: the flat target is used for tone only (its layout may be the failure)
         p3 = {"chars": [{"label": w, "box": list(b), "head": None} for w, b in ANCHOR.items()], "anchor": "bbox"}
@@ -202,7 +227,7 @@ def cmd_compose(out, tone="full", cdir="compose"):
             log({"event": "locate", "image": str(fp.relative_to(ROOT)), "judge": LOOP_JUDGE, **loc}, out)
             lh = next(c for c in loc["chars"] if c["label"] == who)["head"]
         except Exception as e:  # anchor mode places by alpha only: the layer head is metadata (used by later moves)
-            if not ANCHOR:
+            if not ANCHOR or isinstance(e, ReplayMissing):
                 raise
             log({"event": "locate_failed", "image": str(fp.relative_to(ROOT)), "error": repr(e)[:200]}, out)
             lh = None
@@ -239,14 +264,15 @@ def cmd_compose(out, tone="full", cdir="compose"):
         place[who] = {"scale": round(sc, 4), "x": int(round(x)), "y": int(round(y)), "z": Z[who], "fit": fit,
                       "anchor_bottom_centre": [int(round(x + lw * sc / 2)), int(round(y + lh_px * sc))],
                       "layer": str(lp.relative_to(ROOT)), "p3_head": th, "layer_head": lh, "props": PROPS[who]}
+    staging_log = stage(place) if ANCHOR and (HEIGHT_RATIO or CONTACT or PROP_LAYERS) else None
     del J
     free()
-    from judge import Judge
-    J = Judge(LOOP_JUDGE)
-    props = sorted({x for P in place.values() for x in P["props"]} | {"person", *CAST.ids} | set(PLATE_REQUIRE))
+    J = make_judge(LOOP_JUDGE)
+    props = sorted({x for P in place.values() for x in P["props"]} | {"person", *CAST.ids} | set(PLATE_REQUIRE)
+                   | set(PLATE_FORBID))
     plate_props = {}
     for pp in sorted((out / "plates").glob("plate-*.png")):  # plan revision 2: layer props must not also be in the plate
-        plate_props[pp.name] = {o: J.count(pp, o, strict=o in PLATE_REQUIRE) for o in props}
+        plate_props[pp.name] = {o: J.count(pp, o, strict=o in PLATE_REQUIRE or o in PLATE_FORBID) for o in props}
         log({"event": "plate_props", "image": str(pp.relative_to(ROOT)), "judge": LOOP_JUDGE, "counts": plate_props[pp.name],
              "dup": [o for o, n in plate_props[pp.name].items() if n]}, out)
     del J
@@ -260,9 +286,12 @@ def cmd_compose(out, tone="full", cdir="compose"):
         canvas = plate.convert("RGBA")
         manifest = {"plate": str(pp.relative_to(ROOT)), "plate_tone": pinfo, "plate_props": plate_props[pp.name],
                     "plate_dup_props": [o for o, n in plate_props[pp.name].items() if n], "layers": []}
+        if staging_log is not None:  # staging keys only when used, so legacy manifests are unchanged
+            manifest["staging"] = staging_log
+            manifest["plate_forbid_bad"] = [o for o in PLATE_FORBID if plate_props[pp.name][o] != 0]  # None fails
         for who in sorted(place, key=lambda w: place[w]["z"]):
             P = place[who]
-            L = Image.open(LAYERS[who]).convert("RGBA")
+            L = Image.open(ROOT / P["layer"]).convert("RGBA")  # a character or a prop layer
             L = L.resize((int(L.width * P["scale"]), int(L.height * P["scale"])), Image.LANCZOS)
             x0, y0 = P["x"], P["y"]
             full = place_layer(L, x0, y0)
@@ -277,6 +306,48 @@ def cmd_compose(out, tone="full", cdir="compose"):
         canvas.convert("RGB").save(cp)
         (out / cdir / f"{pp.stem}__layers.json").write_text(json.dumps(manifest, indent=2))
         log({"event": "compose", "tone": tone, "image": str(cp.relative_to(ROOT)), "manifest": manifest}, out)
+
+
+def stage(place):
+    """Staging after the box fit (notes/plan-layered-staging.md R4/S3/T3/T4): height_ratio, then contact, on the
+    character placements; then prop layers fitted into their boxes by the anchor rule. Updates `place`; returns the
+    log (with each layer's placed alpha bbox, for the readout's diagnostics)."""
+    import staging as stg
+    lay = {w: {"L": Image.open(ROOT / P["layer"]).convert("RGBA"), "scale": P["scale"], "x": P["x"], "y": P["y"]}
+           for w, P in place.items()}
+    bpx = {w: [ANCHOR[w][0] * W, ANCHOR[w][1] * H, ANCHOR[w][2] * W, ANCHOR[w][3] * H] for w in place}
+    out = {}
+    if HEIGHT_RATIO:
+        out["height_ratio"] = stg.height_ratio(lay, HEIGHT_RATIO, bpx, ALIGN)
+    if CONTACT:
+        out["contact"] = stg.contact(lay, CONTACT, W)
+    for w, P in place.items():
+        if (lay[w]["scale"], lay[w]["x"], lay[w]["y"]) != (P["scale"], P["x"], P["y"]):
+            P["fit"] = {**P["fit"], "staging": {k: v for k, v in out.items()}}
+        lw, lh = lay[w]["L"].size
+        P.update(scale=lay[w]["scale"], x=lay[w]["x"], y=lay[w]["y"],
+                 anchor_bottom_centre=[int(round(lay[w]["x"] + lw * lay[w]["scale"] / 2)),
+                                       int(round(lay[w]["y"] + lh * lay[w]["scale"]))])
+    for pid, Q in PROP_LAYERS.items():
+        L = Image.open(ROOT / Q["path"]).convert("RGBA")
+        ab = L.getchannel("A").getbbox()
+        b = [Q["box"][0] * W, Q["box"][1] * H, Q["box"][2] * W, Q["box"][3] * H]
+        sc = min((b[2] - b[0]) / (ab[2] - ab[0]), (b[3] - b[1]) / (ab[3] - ab[1]))
+        x, y = stg.anchor_xy(ab, sc, b, Q.get("align"))
+        rw, rh = int(L.width * round(sc, 4)), int(L.height * round(sc, 4))
+        if not (rw and rh and x + rw > 0 and y + rh > 0 and x < W and y < H):  # fail closed: nothing visible
+            raise SystemExit(f"prop {pid} lands outside the frame (box {Q['box']}, scale {round(sc, 4)})")
+        place[pid] = {"scale": round(sc, 4), "x": int(round(x)), "y": int(round(y)), "z": Q["z"], "kind": "prop",
+                      "fit": {"rule": "anchor_box", "box": Q["box"], "align": Q.get("align", "center")},
+                      "anchor_bottom_centre": [int(round(x + L.width * sc / 2)), int(round(y + L.height * sc))],
+                      "layer": Q["path"], "p3_head": None, "layer_head": None, "props": []}
+    boxes = {}
+    for w, P in place.items():
+        r = stg.resized(Image.open(ROOT / P["layer"]).convert("RGBA"), P["scale"])
+        bb = Image.fromarray((stg.mask(r) * 255).astype("uint8")).getbbox()
+        boxes[w] = [P["x"] + bb[0], P["y"] + bb[1], P["x"] + bb[2], P["y"] + bb[3]] if bb else None
+    out["alpha_bbox_px"] = boxes
+    return out
 
 
 HARM = ("Clean up this pencil comic panel so it reads as one drawing: blend the edges where the characters meet the "
@@ -379,6 +450,13 @@ def load_scene(path: Path):
     g["ANCHOR"] = c.get("anchor_boxes")
     g["PLATE_REQUIRE"] = list(c.get("plate_require", []))
     g["ALIGN"] = dict(c.get("align", {}))
+    g["PLATE_FORBID"] = list(c.get("plate_forbid", []))
+    g["HEIGHT_RATIO"], g["CONTACT"] = c.get("height_ratio"), c.get("contact")
+    g["PROP_LAYERS"] = dict(c.get("prop_layers", {}))
+    assert not (g["HEIGHT_RATIO"] or g["CONTACT"] or g["PROP_LAYERS"]) or g["ANCHOR"], "staging keys need anchor_boxes"
+    zs = list(c["z"].values()) + [q["z"] for q in g["PROP_LAYERS"].values()]
+    assert not g["PROP_LAYERS"] or len(zs) == len(set(zs)), f"z values must be distinct: {zs}"
+    assert not set(g["PROP_LAYERS"]) & set(c["layers"]), "a prop id may not be a character id"
     assert set(g["ALIGN"].values()) <= {"left", "right", "center"}, g["ALIGN"]
     assert not g["ANCHOR"] or set(g["ANCHOR"]) == set(c["layers"]), "anchor_boxes must name the layers"
     assert not (g["ANCHOR"] and g["FIT_BOTTOM"]), "anchor_boxes and fit_bottom are exclusive"
@@ -390,7 +468,8 @@ def load_scene(path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["flux3", "plates4b", "compose", "harmonize", "sheet"])
+    ap.add_argument("cmd", choices=["flux3", "plates4b", "props4b", "compose", "harmonize", "sheet"])
+    ap.add_argument("--props", help="props4b: props YAML written by make_layered (props, seeds, green, ref)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--scene", help="scene YAML (second scene); default = P3")
     ap.add_argument("--tone", choices=["full", "bg"], default="full", help="compose: plate tone on the whole image or background only")
@@ -406,6 +485,8 @@ def main():
         cmd_compose(out, a.tone, a.compose_dir)
     elif a.cmd == "sheet":
         cmd_sheet(out, a.compose_dir, a.with_dirs)
+    elif a.cmd == "props4b":
+        cmd_props4b(out, a.props)
     else:
         globals()["cmd_" + a.cmd](out)
 

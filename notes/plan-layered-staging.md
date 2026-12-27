@@ -276,3 +276,13 @@ staging checks save and reload; the scorer handles a missing v2.
   column. The e07 desk box top is therefore set to the base's lowest point, y 845 (box [0.02, 0.825, 0.98, 1.17]),
   and the T1 diagnostic becomes: over x 200-490, the desk's top alpha row is within 4 px of 845 and no desk alpha lies
   above y 841. Recorded in the baseline file.
+
+## Implementation notes (before the run)
+- Legacy byte check fixture (b) is `runs/layers/prod/validate/s7-handover` (head placement, fit_bottom) instead of
+  Context r2 p1, whose plate files are no longer on disk; both fixtures compose byte-identical
+  (`tests/test_compose_replay.py`).
+- Added during the code review (Codex r1-r8 FAIL, r9 PASS): the plate's strict list includes every character prop; a
+  character seed whose layer draws a forbidden object is skipped and the next seed tried; e08-s42 copies e08-s7's new
+  Dragon layer (`share_layers`, sha256-checked); a prop seed must stay visible (>= 5% of H, on the composed raster)
+  when fitted into its box; resumes are bound to the pick (spec, scene, chosen layer and plate hashes), and generation
+  refuses a panel directory that already has a pick.
