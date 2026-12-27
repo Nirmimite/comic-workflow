@@ -1,0 +1,215 @@
+# Layered two-shots on the Apache-2.0-only stack (FLUX.2 klein 4B, no LoRA), 2026-12-27. Written before any run.
+# Question: does the layered route (each character generated alone on green, matted, composed on an empty 4B plate at
+# the positions found in the flat target) fix the two-shot failures of prod-blind (character blending, Dragon in a
+# hoodie, extra limbs) without losing the scenario?
+# Cells (pre-registered, from the author's prod-blind labels of the new arm):
+#   rescue   every new-arm two-shot the author rejected: e08 s7, e08 s42, e11 s7, e11 s42, e12 s42, e13 s7, e14 s42
+#   control  for each other two-shot scenario with a usable new-arm cell, its first usable seed: e07 s7, e09 s7,
+#            e16 s42 (e10 and e15 have none). Checks that layering does not break panels that already work.
+# Target = the flat production panel itself: scenario text verbatim, chars [panda, dragon], cast default refs, so
+# make_panel regenerates the exact prod-blind new-arm image (checked by sha256 against runs/*paper-nolora-long-refs-s7).
+# control_seed = the scenario's other prod-blind seed. bbox is copied from eval/prompts.yaml (make_panel ignores it;
+# make_layered only validates it). Poses, plates and props are written from the scenario text only.
+# Layout: `anchor: bbox` places each layer inside its scenario box (the flat target's layout is often the failure: e08
+# has the sides swapped); per-layer `box` overrides it where the eval box is a head region (e12 Dragon, full body behind
+# Panda). bg_ref_box: a crop of the target with no character, chosen by eye on a 10% grid (scratchpad la-targets.png).
+# plate_require: objects the plate must contain (strict judge count >= 1). align: left/right pushes a layer toward its
+# partner inside its box; e11 and e16 boxes overlap so the handover and the backs can meet.
+# Known limit: contact between characters (hand on shoulder, handing a laptop, leaning over) is drawn separately in
+# each layer and is not guaranteed to meet in the composite. The blind labels score it ("matches the scenario").
+layer_seeds: [1, 2, 3, 4]
+panels:
+  - id: e08-s7
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 7
+    control_seed: 42
+    text: "Medium shot. Vibe Dragon on the LEFT standing, resting one clawed hand on the shoulder of Dev Panda on the RIGHT who is seated and slumped; Dragon kind, Panda relieved."
+    bbox:
+      - {id: dragon, bbox: [40, 30, 1000, 520], desc: "Vibe Dragon standing, kind expression, hand on Panda's shoulder"}
+      - {id: panda, bbox: [330, 450, 1000, 970], desc: "Dev Panda seated, slumped, relieved, spectacles on"}
+    plate: "Medium shot of an empty office: a plain wall, a window on the far right, a wooden floor at the very bottom"
+    plate_props: [floor]
+    bg_ref_box: [0, 0, 0.6, 0.09]
+    anchor: bbox
+    layers:
+      dragon: {z: 1, props: [], align: right,
+               pose: "Full body, three-quarter view facing right. Standing upright, one clawed hand reaching forward and slightly down at shoulder height as if placing it on someone's shoulder, kind expression"}
+      panda: {z: 2, props: [chair], align: left, support: chair,
+              pose: "Full body, three-quarter view facing left. Seated and slumped on an office chair, relieved expression, spectacles on, dark hoodie"}
+
+  - id: e08-s42
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 42
+    control_seed: 7
+    text: "Medium shot. Vibe Dragon on the LEFT standing, resting one clawed hand on the shoulder of Dev Panda on the RIGHT who is seated and slumped; Dragon kind, Panda relieved."
+    bbox:
+      - {id: dragon, bbox: [40, 30, 1000, 520], desc: "Vibe Dragon standing, kind expression, hand on Panda's shoulder"}
+      - {id: panda, bbox: [330, 450, 1000, 970], desc: "Dev Panda seated, slumped, relieved, spectacles on"}
+    plate: "Medium shot of an empty office: a plain wall, a window on the far right, a wooden floor at the very bottom"
+    plate_props: [floor]
+    bg_ref_box: [0, 0, 0.6, 0.09]
+    anchor: bbox
+    layers:
+      dragon: {z: 1, props: [], align: right,
+               pose: "Full body, three-quarter view facing right. Standing upright, one clawed hand reaching forward and slightly down at shoulder height as if placing it on someone's shoulder, kind expression"}
+      panda: {z: 2, props: [chair], align: left, support: chair,
+              pose: "Full body, three-quarter view facing left. Seated and slumped on an office chair, relieved expression, spectacles on, dark hoodie"}
+
+  - id: e11-s7
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 7
+    control_seed: 42
+    text: "Medium shot. Vibe Dragon standing on the LEFT handing a closed laptop to Dev Panda standing on the RIGHT, who reaches for it; Dragon calm, Panda hopeful."
+    bbox:
+      - {id: dragon, bbox: [60, 40, 1000, 500], desc: "Vibe Dragon standing, calm, holding out a closed laptop"}
+      - {id: panda, bbox: [300, 560, 1000, 960], desc: "Dev Panda standing, hopeful, reaching for the laptop, spectacles on"}
+    plate: "Medium shot of an empty office: a plain wall with a framed abstract picture, a wooden floor at the very bottom"
+    plate_props: [floor]
+    bg_ref_box: [0.88, 0, 1, 0.11]
+    anchor: bbox
+    layers:
+      dragon: {z: 1, props: [laptop], box: [60, 40, 1000, 560], align: right,
+               pose: "Full body, three-quarter view facing right. Standing, holding out a closed plain laptop with a blank lid (no logo) in both clawed hands, calm expression"}
+      panda: {z: 2, props: [], box: [300, 470, 1000, 960], align: left,
+              pose: "Full body, three-quarter view facing left. Standing, both paws reaching forward and up, hopeful expression, spectacles on, dark hoodie"}
+
+  - id: e11-s42
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 42
+    control_seed: 7
+    text: "Medium shot. Vibe Dragon standing on the LEFT handing a closed laptop to Dev Panda standing on the RIGHT, who reaches for it; Dragon calm, Panda hopeful."
+    bbox:
+      - {id: dragon, bbox: [60, 40, 1000, 500], desc: "Vibe Dragon standing, calm, holding out a closed laptop"}
+      - {id: panda, bbox: [300, 560, 1000, 960], desc: "Dev Panda standing, hopeful, reaching for the laptop, spectacles on"}
+    plate: "Medium shot of an empty office: a plain wall with a framed abstract picture, a wooden floor at the very bottom"
+    plate_props: [floor]
+    bg_ref_box: [0.3, 0, 0.5, 0.09]
+    anchor: bbox
+    layers:
+      dragon: {z: 1, props: [laptop], box: [60, 40, 1000, 560], align: right,
+               pose: "Full body, three-quarter view facing right. Standing, holding out a closed plain laptop with a blank lid (no logo) in both clawed hands, calm expression"}
+      panda: {z: 2, props: [], box: [300, 470, 1000, 960], align: left,
+              pose: "Full body, three-quarter view facing left. Standing, both paws reaching forward and up, hopeful expression, spectacles on, dark hoodie"}
+
+  - id: e12-s42
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 42
+    control_seed: 7
+    text: "Medium shot. Dev Panda seated at a laptop in the foreground, lower centre; Vibe Dragon behind him, leaning over his shoulder from above to read the screen; Panda tense, Dragon amused."
+    bbox:
+      - {id: dragon, bbox: [0, 250, 600, 900], desc: "Vibe Dragon behind, leaning over, amused, horns and whiskers"}
+      - {id: panda, bbox: [380, 150, 1000, 700], desc: "Dev Panda seated in front, tense, spectacles on, dark hoodie"}
+    plate: "Medium shot of an empty office: a plain wall, a wooden desk along the bottom edge"
+    plate_props: [desk]
+    bg_ref_box: [0.9, 0, 1, 0.12]
+    anchor: bbox
+    plate_require: [desk]
+    layers:
+      dragon: {z: 1, props: [], box: [0, 300, 1000, 950],
+               pose: "Full body, three-quarter view facing left. Standing behind and bending forward from above, looking down, amused half-smile"}
+      panda: {z: 2, props: [chair, laptop], support: chair,
+              pose: "Full body, three-quarter view facing left. Seated on an office chair typing at an open plain laptop with a blank lid (no logo), tense expression, spectacles on, dark hoodie"}
+
+  - id: e13-s7
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 7
+    control_seed: 42
+    text: "Wide shot with depth. Vibe Dragon large in the RIGHT foreground sipping from a mug, Dev Panda small in the LEFT background frantically typing at a far desk."
+    bbox:
+      - {id: panda, bbox: [380, 60, 720, 380], desc: "Dev Panda small in the background, typing frantically"}
+      - {id: dragon, bbox: [80, 480, 1000, 990], desc: "Vibe Dragon large in the foreground, sipping from a mug"}
+    plate: "Wide shot with depth of an empty open-plan office: a far wall with windows, an empty desk in the left background, a wooden floor"
+    plate_props: [desk, floor]
+    bg_ref_box: [0.18, 0, 0.42, 0.3]
+    anchor: bbox
+    plate_require: [desk]
+    layers:
+      dragon: {z: 2, props: [mug],
+               pose: "Upper body, three-quarter view facing left. Holding a plain mug to his mouth in one clawed hand and sipping, calm half-lidded eyes"}
+      panda: {z: 1, props: [chair, laptop], support: chair,
+              pose: "Full body, three-quarter view facing right. Seated on an office chair typing frantically at an open plain laptop with a blank lid (no logo), stressed, spectacles on, dark hoodie"}
+
+  - id: e14-s42
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 42
+    control_seed: 7
+    text: "Medium wide shot. Vibe Dragon seated on the LEFT with arms crossed; Dev Panda standing on the RIGHT pointing excitedly at a blank wall screen; Dragon skeptical, Panda excited."
+    bbox:
+      - {id: dragon, bbox: [200, 30, 1000, 460], desc: "Vibe Dragon seated, arms crossed, skeptical"}
+      - {id: panda, bbox: [120, 540, 1000, 900], desc: "Dev Panda standing, pointing, excited, spectacles on"}
+    plate: "Medium wide shot of an empty office: a large blank wall screen on the wall in the upper right, a wooden floor at the very bottom"
+    plate_props: [floor]
+    bg_ref_box: [0.3, 0, 1, 0.1]
+    anchor: bbox
+    plate_require: [screen]
+    layers:
+      dragon: {z: 1, props: [chair], support: chair,
+               pose: "Full body, three-quarter view facing right. Seated on an office chair with arms crossed, skeptical raised brow"}
+      panda: {z: 2, props: [],
+              pose: "Full body, three-quarter view facing right. Standing, one paw pointing up and forward, excited open smile, spectacles on, dark hoodie"}
+
+  - id: e07-s7
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 7
+    control_seed: 42
+    text: "Medium wide shot. Dev Panda on the left and Vibe Dragon on the right, both seated side by side at one desk, both looking at Panda's blank laptop; Panda worried, Dragon calm."
+    bbox:
+      - {id: panda, bbox: [250, 40, 1000, 480], desc: "Dev Panda seated, worried, spectacles on, dark hoodie"}
+      - {id: dragon, bbox: [80, 520, 1000, 960], desc: "Vibe Dragon seated, calm, horns and whiskers, no clothing"}
+    plate_props: [desk]
+    plate: "Medium wide shot of an empty office: a plain wall, a long wooden desk along the bottom edge"
+    bg_ref_box: [0, 0, 0.6, 0.2]
+    anchor: bbox
+    plate_require: [desk]
+    layers: 
+      panda: {z: 2, props: [chair, laptop], support: chair,
+              pose: "Full body, three-quarter view facing right. Seated on an office chair looking at an open plain laptop with a blank lid (no logo), worried expression, spectacles on, dark hoodie"}
+      dragon: {z: 1, props: [chair], support: chair,
+               pose: "Full body, three-quarter view facing left. Seated on an office chair, looking down to the left, calm half-lidded eyes"}
+
+  - id: e09-s7
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 7
+    control_seed: 42
+    text: "Medium shot. Vibe Dragon seated at a desk in the foreground on the right, Dev Panda standing behind him on the left leaning in and pointing at Dragon's blank monitor; Panda excited, Dragon skeptical."
+    bbox:
+      - {id: panda, bbox: [60, 60, 900, 480], desc: "Dev Panda standing behind, pointing, excited, spectacles on"}
+      - {id: dragon, bbox: [250, 420, 1000, 980], desc: "Vibe Dragon seated, skeptical half-lidded eyes"}
+    plate_props: [desk]
+    plate: "Medium shot of an empty office: a plain wall, a wooden desk with a blank monitor in the lower left foreground"
+    bg_ref_box: [0, 0, 0.12, 0.2]
+    anchor: bbox
+    plate_require: [desk, monitor]
+    layers: 
+      panda: {z: 1, props: [], align: right,
+              pose: "Full body, three-quarter view facing right. Standing, bending forward and pointing one paw forward and down, excited open smile, spectacles on, dark hoodie"}
+      dragon: {z: 2, props: [chair], support: chair,
+               pose: "Full body, three-quarter view facing left. Seated on an office chair, skeptical half-lidded eyes"}
+
+  - id: e16-s42
+    chars: [panda, dragon]
+    size: [1024, 1024]
+    target_seed: 42
+    control_seed: 7
+    text: "Medium shot. Dev Panda on the LEFT and Vibe Dragon on the RIGHT sitting back to back on the floor, each looking away to opposite sides; both thoughtful."
+    bbox:
+      - {id: panda, bbox: [250, 40, 1000, 500], desc: "Dev Panda seated on the floor, facing left, thoughtful"}
+      - {id: dragon, bbox: [150, 500, 1000, 960], desc: "Vibe Dragon seated on the floor, facing right, thoughtful"}
+    plate_props: [floor]
+    plate: "Medium shot of an empty room: a plain wall, a wooden floor across the lower third"
+    bg_ref_box: [0, 0, 0.5, 0.12]
+    anchor: bbox
+    layers: 
+      panda: {z: 2, props: [], box: [250, 40, 1000, 520], align: right, support: floor,
+              pose: "Full body, three-quarter view facing left. Sitting on the floor with knees up, looking away to the left, thoughtful, spectacles on, dark hoodie"}
+      dragon: {z: 1, props: [], box: [150, 480, 1000, 960], align: left, support: floor,
+               pose: "Full body, three-quarter view facing right. Sitting on the floor, looking away to the right, thoughtful half-lidded eyes"}

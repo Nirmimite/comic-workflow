@@ -131,23 +131,32 @@ def facing_dino(layer_img: Image.Image, target_crop: Image.Image):
     return {"sim_same": round(same, 4), "sim_mirror": round(mirror, 4), "ok": same > mirror}
 
 
-def pick_layer(J, target: Path, tgt_chars, who, seeds_layers, d: Path):
-    """seeds_layers: [(seed, green_src_path, layer_path)] -> (picked layer path or None, per-seed rows)"""
+def pick_layer(J, target: Path, tgt_chars, who, seeds_layers, d: Path, facing_gate=True):
+    """seeds_layers: [(seed, green_src_path, layer_path)] -> (picked layer path or None, per-seed rows).
+    facing_gate=False (panels with `anchor: bbox`): the flat target's layout may be the failure being fixed, so the
+    DINO facing margin against its crop is logged only (no flip, no gate) and a target the judge cannot read is allowed."""
     sys.path.insert(0, str(ROOT / "eval"))
     from score import id_scores
     timg = Image.open(target).convert("RGB")
     tc = next((c for c in tgt_chars if c["label"] == who), None)
+    if tc is not None and not tc.get("box") and not facing_gate:  # anchor: a box-less answer only disables the diagnostic
+        tc = None
     rows = []
     t_face = None
     if tc is not None:
-        b = tc["box"]
-        W, H = timg.size
-        pad = 0.02
-        crop = timg.crop((int(max(0, b[0] - pad) * W), int(max(0, b[1] - pad) * H), int(min(1, b[2] + pad) * W),
-                          int(min(1, b[3] + pad) * H)))
-        cp = d / f"target-crop-{who}.png"
-        crop.save(cp)
-        t_face = crop
+        try:
+            b = tc["box"]
+            W, H = timg.size
+            pad = 0.02
+            crop = timg.crop((int(max(0, b[0] - pad) * W), int(max(0, b[1] - pad) * H), int(min(1, b[2] + pad) * W),
+                              int(min(1, b[3] + pad) * H)))
+            cp = d / f"target-crop-{who}.png"
+            crop.save(cp)
+            t_face = crop
+        except Exception as e:  # a malformed judge box: fatal with the facing gate, a skipped diagnostic without it
+            if facing_gate:
+                raise
+            log(d, {"event": "target_crop_failed", "char": who, "box": tc.get("box"), "error": repr(e)[:200]})
     thr = {"rule": "v3", "face_eps": FACE_EPS, "canon_gates": sorted(CANON_GATES)}
     from PIL import ImageOps
     rows = []
@@ -161,24 +170,30 @@ def pick_layer(J, target: Path, tgt_chars, who, seeds_layers, d: Path):
             fp = d / f"layer-{who}-s{seed}-on-paper.png"
             on_paper(L).save(fp)
             row["identity"] = id_scores(Image.open(fp).convert("RGB"), who)
-            if t_face is None:
+            if t_face is None and facing_gate:
                 raise ValueError(f"judge did not locate {who} in the target")
-            row["facing"] = facing_dino(Image.open(fp).convert("RGB"), t_face)
-            row["facing"]["margin"] = round(row["facing"]["sim_same"] - row["facing"]["sim_mirror"], 4)
+            if t_face is not None:
+                try:
+                    row["facing"] = facing_dino(Image.open(fp).convert("RGB"), t_face)
+                    row["facing"]["margin"] = round(row["facing"]["sim_same"] - row["facing"]["sim_mirror"], 4)
+                except Exception as e:  # diagnostic only without the facing gate
+                    if facing_gate:
+                        raise
+                    row["facing_error"] = repr(e)[:200]
         except Exception as e:  # fail closed
             row["error"] = repr(e)[:200]
         rows.append(row)
     ms = [r["facing"]["margin"] for r in rows if "facing" in r]
     n_neg, n_pos = sum(m < -FACE_EPS for m in ms), sum(m > FACE_EPS for m in ms)
-    flip = n_neg >= 3 and n_pos == 0
-    orient = {"n_neg": n_neg, "n_pos": n_pos, "flip": flip}
+    flip = facing_gate and n_neg >= 3 and n_pos == 0
+    orient = {"n_neg": n_neg, "n_pos": n_pos, "flip": flip, "facing_gate": facing_gate}
     log(d, {"event": "orientation", "char": who, **orient})
     pick = None
     for (seed, src, lp), row in zip(seeds_layers, rows):
         try:
             if "error" in row:
                 raise RuntimeError(row["error"])
-            mc, m = row["matte"], row["facing"]["margin"]
+            mc, m = row["matte"], (row["facing"]["margin"] if "facing" in row else None)
             use = Path(lp)
             fp = d / f"layer-{who}-s{seed}-on-paper.png"
             if flip:
@@ -197,7 +212,7 @@ def pick_layer(J, target: Path, tgt_chars, who, seeds_layers, d: Path):
             ok_matte = (mc.get("dominant_frac", 0) >= 0.95 and row["visible_green"] < 0.001
                         and not any(mc.get("edge", {}).values()) and mc.get("why") is None)
             ok_id = row["identity"]["id_margin"] > 0
-            ok_face = m >= -FACE_EPS
+            ok_face = (m >= -FACE_EPS) if facing_gate else True
             ok_canon = all(canon[k]["ok"] for k in CANON_GATES if k in canon)
             row["pass"] = {"matte": ok_matte, "identity": ok_id, "facing": ok_face, "canon": ok_canon}
             row["ok"] = ok_matte and ok_id and ok_face and ok_canon
@@ -242,13 +257,18 @@ def target_path(p, d, seed=None):
 
 def step_pick(p, d, seeds, J):
     target = target_path(p, d)
-    loc = J.locate(target)
-    log(d, {"event": "locate_target", "image": rel(target), **{k: v for k, v in loc.items() if k == "chars"}})
+    try:
+        loc = J.locate(target)
+    except Exception as e:  # anchor: bbox panels place by box; the target crop only feeds a diagnostic
+        if p.get("anchor") != "bbox":
+            raise
+        loc = {"chars": [], "error": repr(e)[:200]}
+    log(d, {"event": "locate_target", "image": rel(target), **{k: v for k, v in loc.items() if k in ("chars", "error")}})
     out = {"target": rel(target), "layers": {}, "rows": {}, "thresholds": {}}
     for who in p["layers"]:
         sl = [(s, d / "green" / f"{p['id']}-{who}-green__s{s}.png",
                d / "green" / "mattes" / f"{p['id']}-{who}-green__s{s}__layer.png") for s in seeds]
-        pick, rows, thr = pick_layer(J, target, loc.get("chars", []), who, sl, d)
+        pick, rows, thr = pick_layer(J, target, loc.get("chars", []), who, sl, d, facing_gate=p.get("anchor") != "bbox")
         out["layers"][who] = rel(pick) if pick else None
         out["rows"][who], out["thresholds"][who] = rows, thr
     out["layerable"] = all(out["layers"].values())
@@ -261,7 +281,13 @@ def step_pick(p, d, seeds, J):
                  "layers": out["layers"], "z": {w: L["z"] for w, L in p["layers"].items()},
                  "props": {w: L.get("props", []) for w, L in p["layers"].items()},
                  "bg_ref_box": p.get("bg_ref_box", [0, 0, 1, 0.2]), "size": p["size"],
-                 "scene": p["plate"].rstrip(". ") + "." + PLATE_TAIL, "fit_bottom": True}
+                 "scene": p["plate"].rstrip(". ") + "." + PLATE_TAIL, "fit_bottom": p.get("anchor") != "bbox",
+                 "plate_require": p.get("plate_require", [])}
+        if p.get("anchor") == "bbox":  # spec bbox [top, left, bottom, right] on 0-1000 -> [x0, y0, x1, y1] fractions
+            boxes = {b["id"]: b["bbox"] for b in p["bbox"]}
+            boxes.update({w: L["box"] for w, L in p["layers"].items() if "box" in L})  # per-layer layout override
+            scene["align"] = {w: L["align"] for w, L in p["layers"].items() if "align" in L}
+            scene["anchor_boxes"] = {w: [v[1] / 1000, v[0] / 1000, v[3] / 1000, v[2] / 1000] for w, v in boxes.items()}
         (d / "scene.yaml").write_text(yaml.safe_dump(scene, sort_keys=False, allow_unicode=True))
     pick_sheet(p, d, out)
     return out
@@ -318,8 +344,11 @@ def step_compose(p, d):
         e = props.get(name)
         counts = e.get("counts") if e else None
         complete = isinstance(counts, dict) and need <= set(counts) and all(isinstance(counts[k], int) for k in need)
-        ok = complete and not any(counts[k] for k in need)  # fail closed: missing/malformed counts fail the plate
-        log(d, {"event": "plate_seed", "plate": name, "counts": counts, "complete": complete, "ok": ok})
+        req = p.get("plate_require", [])
+        has = isinstance(counts, dict) and all(isinstance(counts.get(k), int) and counts[k] >= 1 for k in req)
+        ok = complete and not any(counts[k] for k in need) and has  # fail closed: missing/malformed counts fail
+        log(d, {"event": "plate_seed", "plate": name, "counts": counts, "complete": complete, "required": req,
+                "has_required": has, "ok": ok})
         if ok and chosen is None:
             chosen = name
     if chosen is None:
@@ -366,10 +395,14 @@ def preflight(p, seeds):
     for r in p.get("refs", []) + [r for L in p["layers"].values() for r in L.get("refs", [])]:
         if not (CAST.refs_dir / f"{r}.png").exists():
             raise SystemExit(f"{p['id']}: ref {r} not in {CAST.refs_dir}")
-    for b in p.get("bbox", []):
+    for b in p.get("bbox", []) + [{"id": w, "bbox": L["box"]} for w, L in p["layers"].items() if "box" in L]:
         t, l, bo, r = b["bbox"]
         if not (0 <= t < bo <= 1000 and 0 <= l < r <= 1000) or b["id"] not in p["chars"]:
             raise SystemExit(f"{p['id']}: bad bbox {b}")
+    if p.get("anchor") not in (None, "bbox"):
+        raise SystemExit(f"{p['id']}: anchor must be bbox or absent")
+    if p.get("anchor") == "bbox" and sorted(b["id"] for b in p.get("bbox", [])) != sorted(p["chars"]):
+        raise SystemExit(f"{p['id']}: anchor: bbox needs one bbox per character")
     import re
     for w, L in p["layers"].items():
         if "pose" not in L or "z" not in L:
